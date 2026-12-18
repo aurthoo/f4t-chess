@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 360">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7667F8"/><stop offset="1" stop-color="#4D36C9"/></linearGradient></defs>
+<rect x="8" y="8" width="344" height="344" rx="82" fill="url(#bg)"/>
+<g transform="translate(0 0) scale(.66)"><path d="M145 390h236v-35H145z" fill="#DAD9FF"/><path d="M171 350c10-25 31-42 59-53l-8-42c-5-25 2-49 21-69l-27-39 52 9 24-44 48 26 39 54-24 35c-8 12-12 25-11 39l5 84z" fill="#fff" stroke="#fff" stroke-width="8" stroke-linejoin="round"/><path d="M232 187l-22-31 43 8 19-35 35 20-26 28z" fill="#7667F8"/><circle cx="313" cy="217" r="8" fill="#4D36C9"/></g>
+<text x="410" y="222" font-family="Inter,Arial,sans-serif" font-size="150" font-weight="750" letter-spacing="-7" fill="#17172B">f4t<tspan fill="#6654E8"> chess</tspan></text>
+<text x="420" y="285" font-family="Inter,Arial,sans-serif" font-size="38" font-weight="500" letter-spacing="7" fill="#77778D">PLAY TOGETHER. THINK AHEAD.</text>
+</svg>
