@@ -1,6 +1,6 @@
 # Free4Talk Chess App
 
-A real-time multiplayer chess game for the Free4Talk External App Store.
+A real-time multiplayer chess game for the Free4Talk External App Store. Test Update
 
 ## Structure
 
