@@ -1,13 +1,18 @@
 {
   "name": "f4t-chess",
   "version": "1.0.0",
-  "description": "",
+  "description": "Chess game for Free4Talk App Store",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "npx serve . -p 3456",
+    "test": "echo \"No tests specified\" && exit 0"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs"
+  "keywords": [
+    "chess",
+    "free4talk",
+    "external-app"
+  ],
+  "author": "hasib-devs",
+  "license": "MIT",
+  "type": "module"
 }
