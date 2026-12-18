@@ -262,6 +262,9 @@ const Free4TalkClient = (function () {
 })();
 
 // Export for ES modules
+export { Free4TalkClient };
+
+// Export for CommonJS
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = Free4TalkClient;
 }
