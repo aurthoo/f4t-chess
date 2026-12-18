@@ -3,7 +3,7 @@
 ## Project Overview
 
 **Repository:** `aurthoo/f4t-chess`
-**App URL:** `https://aurthoo.github.io/f4t-chess/` (after GitHub Pages enabled)
+**App URL:** `https://aurthoo.github.io/f4t-chess` (after GitHub Pages enabled)
 **Platform:** Free4Talk External App Store
 **Tech Stack:** Vanilla ES Modules, chess.js, cm-chessboard (CDN, no build)
 
@@ -95,15 +95,15 @@ f4t-chess/
 
 **Goal:** Deploy to Free4Talk App Store and verify production functionality
 
-| ID  | Task                | Description                                                             | Effort |
-| --- | ------------------- | ----------------------------------------------------------------------- | ------ |
-| 1.1 | Enable GitHub Pages | Settings → Pages → main / root → `https://aurthoo.github.io/f4t-chess/` | 15 min |
-| 1.2 | Submit to Free4Talk | Email `free4talk.help@gmail.com` with app info                          | 10 min |
-| 1.3 | Test in Dev Mode    | Verify on Free4Talk with `?app-store-dev=true`                          | 30 min |
-| 1.4 | 2-Player Test       | Play full game with friend, test all actions                            | 30 min |
-| 1.5 | Mobile UX Fixes     | Touch targets, board sizing, orientation, viewport                      | 2 hr   |
-| 1.6 | Sound Effects       | Move, capture, check, game over (mute when minimized)                   | 1 hr   |
-| 1.7 | Minimized Mode      | Pause clocks, show "your turn" indicator                                | 1 hr   |
+| ID  | Task                | Description                                                            | Effort |
+| --- | ------------------- | ---------------------------------------------------------------------- | ------ |
+| 1.1 | Enable GitHub Pages | Settings → Pages → main / root → `https://aurthoo.github.io/f4t-chess` | 15 min |
+| 1.2 | Submit to Free4Talk | Email `free4talk.help@gmail.com` with app info                         | 10 min |
+| 1.3 | Test in Dev Mode    | Verify on Free4Talk with `?app-store-dev=true`                         | 30 min |
+| 1.4 | 2-Player Test       | Play full game with friend, test all actions                           | 30 min |
+| 1.5 | Mobile UX Fixes     | Touch targets, board sizing, orientation, viewport                     | 2 hr   |
+| 1.6 | Sound Effects       | Move, capture, check, game over (mute when minimized)                  | 1 hr   |
+| 1.7 | Minimized Mode      | Pause clocks, show "your turn" indicator                               | 1 hr   |
 
 **Deliverable:** Published app in Free4Talk App Store
 
@@ -231,7 +231,7 @@ f4t-chess/
 ### Pre-Publish
 
 - [ ] GitHub Pages enabled (main branch, root folder)
-- [ ] App accessible at `https://aurthoo.github.io/f4t-chess/`
+- [ ] App accessible at `https://aurthoo.github.io/f4t-chess`
 - [ ] icon.png is exactly 48×48 PNG
 - [ ] index.html loads without console errors
 - [ ] Tested in Free4Talk dev mode (`?app-store-dev=true`)

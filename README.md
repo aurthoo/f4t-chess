@@ -65,7 +65,7 @@ git push -u origin main
 3. Branch: `main` / Folder: `/ (root)`
 4. Save
 
-Your app will be available at: `https://aurthoo.github.io/f4t-chess/`
+Your app will be available at: `https://aurthoo.github.io/f4t-chess`
 
 ### 3. Submit Publishing Request
 
