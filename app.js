@@ -4,13 +4,18 @@
  */
 
 import { Chess } from 'chess.js';
-import { Chessboard, FEN, INPUT_EVENT_TYPE, COLOR, MARKER_TYPE } from 'cm-chessboard/Chessboard.js';
+import { Chessboard, FEN, INPUT_EVENT_TYPE, COLOR } from 'cm-chessboard/Chessboard.js';
 
-// Marker colors - cm-chessboard does not export MARKER_COLOR; define locally
-const MARKER_COLOR = { red: 'red', green: 'green', yellow: 'yellow' };
+// MARKER_TYPE is provided by the Markers extension, not Chessboard.js
 import { Markers } from 'cm-chessboard/extensions/markers/Markers.js';
 import { PromotionDialog } from 'cm-chessboard/extensions/promotion-dialog/PromotionDialog.js';
 import { Arrows } from 'cm-chessboard/extensions/arrows/Arrows.js';
+
+// Marker types - from cm-chessboard Markers extension
+const MARKER_TYPE = { square: 'square', circle: 'circle', frame: 'frame' };
+
+// Marker colors - cm-chessboard does not export MARKER_COLOR; define locally
+const MARKER_COLOR = { red: 'red', green: 'green', yellow: 'yellow' };
 import { Free4TalkClient } from './assets/free4talk-client.js';
 
 // Game state
