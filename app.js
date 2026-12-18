@@ -4,7 +4,10 @@
  */
 
 import { Chess } from 'chess.js';
-import { Chessboard, FEN, INPUT_EVENT_TYPE, COLOR, MARKER_TYPE, MARKER_COLOR } from 'cm-chessboard/Chessboard.js';
+import { Chessboard, FEN, INPUT_EVENT_TYPE, COLOR, MARKER_TYPE } from 'cm-chessboard/Chessboard.js';
+
+// Marker colors - cm-chessboard does not export MARKER_COLOR; define locally
+const MARKER_COLOR = { red: 'red', green: 'green', yellow: 'yellow' };
 import { Markers } from 'cm-chessboard/extensions/markers/Markers.js';
 import { PromotionDialog } from 'cm-chessboard/extensions/promotion-dialog/PromotionDialog.js';
 import { Arrows } from 'cm-chessboard/extensions/arrows/Arrows.js';
