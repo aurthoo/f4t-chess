@@ -1,21 +1,23 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Chess - Free4Talk</title>
-  
+
   <!-- cm-chessboard CSS -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cm-chessboard@8/assets/chessboard.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cm-chessboard@8/assets/extensions/markers/markers.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cm-chessboard@8/assets/extensions/promotion-dialog/promotion-dialog.css">
+  <link rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/cm-chessboard@8/assets/extensions/promotion-dialog/promotion-dialog.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cm-chessboard@8/assets/extensions/arrows/arrows.css">
-  
+
   <style>
     * {
       box-sizing: border-box;
     }
-    
+
     body {
       margin: 0;
       padding: 16px;
@@ -24,35 +26,35 @@
       color: #333;
       min-height: 100vh;
     }
-    
+
     .app-container {
       max-width: 600px;
       margin: 0 auto;
       background: white;
       border-radius: 12px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
       overflow: hidden;
     }
-    
+
     .header {
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       color: white;
       padding: 16px 20px;
       text-align: center;
     }
-    
+
     .header h1 {
       margin: 0;
       font-size: 1.5rem;
       font-weight: 600;
     }
-    
+
     .header .subtitle {
       margin: 4px 0 0;
       font-size: 0.85rem;
       opacity: 0.9;
     }
-    
+
     .status-bar {
       padding: 12px 20px;
       background: #fafafa;
@@ -63,39 +65,39 @@
       flex-wrap: wrap;
       gap: 8px;
     }
-    
+
     .status {
       font-weight: 500;
       font-size: 0.95rem;
     }
-    
+
     .status.game-over {
       color: #d32f2f;
       font-weight: 600;
     }
-    
+
     .status.draw-offer {
       color: #f57c00;
       font-weight: 600;
     }
-    
+
     .turn-info {
       font-size: 0.85rem;
       color: #666;
     }
-    
+
     .board-wrapper {
       padding: 20px;
       display: flex;
       justify-content: center;
     }
-    
+
     #board {
       width: 100%;
       max-width: 520px;
       aspect-ratio: 1;
     }
-    
+
     .controls {
       padding: 16px 20px 20px;
       display: flex;
@@ -104,7 +106,7 @@
       flex-wrap: wrap;
       border-top: 1px solid #eee;
     }
-    
+
     .btn {
       padding: 10px 20px;
       border: none;
@@ -115,49 +117,49 @@
       transition: all 0.2s ease;
       min-width: 100px;
     }
-    
+
     .btn:disabled {
       opacity: 0.5;
       cursor: not-allowed;
     }
-    
+
     .btn-primary {
       background: #667eea;
       color: white;
     }
-    
+
     .btn-primary:hover:not(:disabled) {
       background: #5a6fd6;
       transform: translateY(-1px);
     }
-    
+
     .btn-secondary {
       background: #e0e0e0;
       color: #333;
     }
-    
+
     .btn-secondary:hover:not(:disabled) {
       background: #d0d0d0;
     }
-    
+
     .btn-danger {
       background: #ef5350;
       color: white;
     }
-    
+
     .btn-danger:hover:not(:disabled) {
       background: #e53935;
     }
-    
+
     .btn-success {
       background: #4caf50;
       color: white;
     }
-    
+
     .btn-success:hover:not(:disabled) {
       background: #43a047;
     }
-    
+
     .game-info {
       padding: 0 20px 20px;
       font-size: 0.75rem;
@@ -166,7 +168,7 @@
       max-height: 120px;
       overflow-y: auto;
     }
-    
+
     .game-info summary {
       cursor: pointer;
       padding: 8px 0;
@@ -175,120 +177,121 @@
       font-family: inherit;
       font-size: 0.8rem;
     }
-    
+
     .info-row {
       display: flex;
       gap: 8px;
       margin: 4px 0;
     }
-    
+
     .info-label {
       color: #aaa;
       min-width: 50px;
     }
-    
+
     .info-value {
       flex: 1;
       word-break: break-all;
       font-family: monospace;
     }
-    
+
     @media (max-width: 480px) {
-          body {
-            padding: 8px;
-          }
+      body {
+        padding: 8px;
+      }
 
-          .header h1 {
-            font-size: 1.25rem;
-          }
+      .header h1 {
+        font-size: 1.25rem;
+      }
 
-          .controls {
-            flex-direction: column;
-            gap: 8px;
-          }
+      .controls {
+        flex-direction: column;
+        gap: 8px;
+      }
 
-          .btn {
-            width: 100%;
-            padding: 12px;
-            font-size: 1rem;
-          }
+      .btn {
+        width: 100%;
+        padding: 12px;
+        font-size: 1rem;
+      }
 
-          .board-wrapper {
-            padding: 10px;
-          }
+      .board-wrapper {
+        padding: 10px;
+      }
 
-          #board {
-            max-width: 400px;
-            aspect-ratio: 1;
-          }
+      #board {
+        max-width: 400px;
+        aspect-ratio: 1;
+      }
 
-          .status-bar {
-            padding: 8px;
-            font-size: 0.8rem;
-          }
+      .status-bar {
+        padding: 8px;
+        font-size: 0.8rem;
+      }
 
-          .turn-info,
-          .game-info {
-            font-size: 0.7rem;
-          }
+      .turn-info,
+      .game-info {
+        font-size: 0.7rem;
+      }
 
-          .game-info {
-            max-height: 100px;
-          }
-        }
+      .game-info {
+        max-height: 100px;
+      }
+    }
 
-        @media (orientation: portrait) and (max-width: 480px) {
-          #board {
-            max-width: 300px;
-          }
-        }
-    
+    @media (orientation: portrait) and (max-width: 480px) {
+      #board {
+        max-width: 300px;
+      }
+    }
+
     /* Dark mode support */
     @media (prefers-color-scheme: dark) {
       body {
         background: #1a1a2e;
         color: #e0e0e0;
       }
-      
+
       .app-container {
         background: #16213e;
       }
-      
+
       .status-bar {
         background: #0f0f23;
         border-color: #2a2a4a;
       }
-      
+
       .turn-info {
         color: #aaa;
       }
-      
+
       .game-info {
         color: #888;
       }
-      
+
       .info-label {
         color: #666;
       }
-      
+
       .btn-secondary {
         background: #2a2a4a;
         color: #e0e0e0;
       }
-      
+
       .btn-secondary:hover:not(:disabled) {
         background: #3a3a5a;
       }
     }
   </style>
 </head>
+
 <body>
   <div class="app-container">
     <header class="header">
       <h1>♟️ Chess</h1>
       <div class="subtitle">Free4Talk Multiplayer</div>
     </header>
-    
+
     <div class="status-bar">
       <div id="status" class="status">Connecting to Free4Talk...</div>
       <div id="turn" class="turn-info">Waiting for opponent...</div>
@@ -296,18 +299,20 @@
         <span id="player-id" style="color: #fff;">????</span>
       </div>
     </div>
-    
+
     <div class="board-wrapper">
       <div id="board"></div>
     </div>
-    
+
     <div class="controls">
       <button id="drawBtn" class="btn btn-secondary" disabled>Offer Draw</button>
       <button id="resignBtn" class="btn btn-danger" disabled>Resign</button>
       <button id="newGameBtn" class="btn btn-success" disabled>New Game</button>
       <button id="rematchBtn" class="btn btn-primary" style="display: none;">Rematch</button>
       <button id="pgnExportBtn" class="btn btn-secondary" style="display: none;">Export PGN</button>
-      <input type="text" id="chatInput" class="btn btn-secondary" style="flex: 1; border-radius: 4px; padding: 4px; border: 1px solid #ddd; background: transparent; color: #fff; margin-left: 8px; min-width: 120px;" placeholder="gg wp" disabled />
+      <input type="text" id="chatInput" class="btn btn-secondary"
+        style="flex: 1; border-radius: 4px; padding: 4px; border: 1px solid #ddd; background: transparent; color: #fff; margin-left: 8px; min-width: 120px;"
+        placeholder="gg wp" disabled />
       <button id="sendChatBtn" class="btn btn-secondary" style="display: none; margin-left: 4px;">Send</button>
       <div style="display: flex; gap: 4px; align-items: center; margin-left: 8px;">
         <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 1.2rem;">🙂</button>
@@ -329,7 +334,7 @@
         <option value="threecheck">Three Check</option>
       </select>
     </div>
-    
+
     <details class="game-info">
       <summary>Game Details</summary>
       <div class="info-row">
@@ -347,8 +352,10 @@
       </div>
     </details>
   </div>
-  <div id="move-list-panel" style="margin-top: 12px; max-height: 200px; overflow-y: auto; font-family: monospace; font-size: 0.75rem; display: none;">
-    <div style="display: flex; justify-content: space-between; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid #ddd;">
+  <div id="move-list-panel"
+    style="margin-top: 12px; max-height: 200px; overflow-y: auto; font-family: monospace; font-size: 0.75rem; display: none;">
+    <div
+      style="display: flex; justify-content: space-between; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid #ddd;">
       <span>Move</span>
       <span>San</span>
     </div>
@@ -367,15 +374,17 @@
     }
   }
   </script>
-  
+
   <!-- Free4Talk Client (loads first, sets up window.Free4TalkClient) -->
   <script type="module" src="./assets/free4talk-client.js"></script>
-  
+
   <!-- Main App -->
   <script type="module" src="./app.js"></script>
-  <div id="chat-container" style="margin-top: 12px; max-height: 150px; overflow-y: auto; font-size: 0.75rem; background: #f8f8f8; padding: 8px; border-radius: 4px; display: none;">
+  <div id="chat-container"
+    style="margin-top: 12px; max-height: 150px; overflow-y: auto; font-size: 0.75rem; background: #f8f8f8; padding: 8px; border-radius: 4px; display: none;">
     <div style="font-size: 0.7rem; color: #666;">Chat</div>
     <div id="chat-messages" style="height: 100px;"></div>
   </div>
 </body>
+
 </html>
