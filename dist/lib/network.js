@@ -79,7 +79,7 @@ class NetworkManager {
             return false;
         this.gameState.incrementSequence();
         this.sendStateSnapshot(this.matchContext.matchState);
-        this.boardUI.projectPosition(this.gameState.getFEN(), { from: move.from, to: move.to });
+        this.boardUI.projectPosition(this.gameState.getFEN(), { from: move.from, to: move.to }, { animate: true });
         return true;
     }
     handleStateSnapshot(data) {
@@ -455,7 +455,7 @@ class NetworkManager {
             this.gameState.loadFEN(previousFen);
             return false;
         }
-        this.boardUI.projectPosition(canonicalFen, { from: move.from, to: move.to });
+        this.boardUI.projectPosition(canonicalFen, { from: move.from, to: move.to }, { animate: true });
         // Play sound
         this.soundManager.playMoveSound(move);
         // Update sequence tracking

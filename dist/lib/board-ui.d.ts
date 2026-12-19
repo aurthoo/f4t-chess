@@ -14,6 +14,7 @@ declare class BoardUI implements BoardUILike {
             from: string;
             to: string;
         } | null;
+        animate: boolean;
     } | null;
     constructor();
     /** Initialize the chessboard */
@@ -45,7 +46,9 @@ declare class BoardUI implements BoardUILike {
     projectPosition(fen: string, lastMove: {
         from: string;
         to: string;
-    } | null): Promise<void>;
+    } | null, options?: {
+        animate?: boolean;
+    }): Promise<void>;
     setOrientation(color: string): void;
 }
 export { BoardUI };

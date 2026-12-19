@@ -15,7 +15,7 @@ class BoardUI implements BoardUILike {
   moveInputEnabled: boolean;
   orientation: string;
   _projectionQueue: Promise<void>;
-  _latestProjection: { ticket: number; fen: string; lastMove: { from: string; to: string } | null } | null;
+  _latestProjection: { ticket: number; fen: string; lastMove: { from: string; to: string } | null; animate: boolean } | null;
 
   constructor() {
     this.board = null;
@@ -149,13 +149,14 @@ class BoardUI implements BoardUILike {
   private _moveInputGuard: (() => boolean) | null = null;
 
   /** Project a position onto the board (used for sync/restore). */
-  projectPosition(fen: string, lastMove: { from: string; to: string } | null): Promise<void> {
+  projectPosition(fen: string, lastMove: { from: string; to: string } | null, options: { animate?: boolean } = {}): Promise<void> {
     if (!this.board) return Promise.resolve();
 
     const request = {
       ticket: (this._latestProjection?.ticket ?? 0) + 1,
       fen,
       lastMove,
+      animate: options.animate ?? false,
     };
     this._latestProjection = request;
 
@@ -163,7 +164,7 @@ class BoardUI implements BoardUILike {
       .catch(() => {})
       .then(async () => {
         if (request !== this._latestProjection) return;
-        await this.board.setPosition(request.fen, false);
+        await this.board.setPosition(request.fen, request.animate);
         if (request !== this._latestProjection) return;
         this.clearHighlights();
         if (request.lastMove?.from && request.lastMove?.to) {

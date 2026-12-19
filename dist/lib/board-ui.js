@@ -127,13 +127,14 @@ class BoardUI {
     }
     _moveInputGuard = null;
     /** Project a position onto the board (used for sync/restore). */
-    projectPosition(fen, lastMove) {
+    projectPosition(fen, lastMove, options = {}) {
         if (!this.board)
             return Promise.resolve();
         const request = {
             ticket: (this._latestProjection?.ticket ?? 0) + 1,
             fen,
             lastMove,
+            animate: options.animate ?? false,
         };
         this._latestProjection = request;
         const projection = this._projectionQueue
@@ -141,7 +142,7 @@ class BoardUI {
             .then(async () => {
             if (request !== this._latestProjection)
                 return;
-            await this.board.setPosition(request.fen, false);
+            await this.board.setPosition(request.fen, request.animate);
             if (request !== this._latestProjection)
                 return;
             this.clearHighlights();

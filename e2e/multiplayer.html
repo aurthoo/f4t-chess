@@ -48,8 +48,8 @@ async function runtimeMatchState(name){
   }catch{return null}
 }
 async function initialize(){await wait(()=>names.every(n=>wins[n]));for(const n of names){try{wins[n].sessionStorage.removeItem('f4t-chess:game:v1')}catch{} }setup();for(let i=0;i<8;i++){await sleep(300);setup()} }
-async function challenge(){click('owner','#challengeBtn');const broadcastChallenge=await wait(()=>status('guest').includes('Challenge received')&&status('spectator')==='Lobby — offer a challenge or wait for one.',8000);const guestReceived=status('guest').includes('Challenge received');return{broadcastChallenge,guestReceived,pass:broadcastChallenge&&guestReceived}}
-async function exactlyOneAccept(){acceptCount=0;click('owner','#challengeBtn');await wait(()=>status('guest').includes('Challenge received'),8000);click('guest','#acceptChallengeBtn');const guestReceived=status('guest').includes('Start pending')||status('guest').includes('Confirmation')||status('guest').includes('accepted');const exactlyOneAccept=await wait(()=>acceptCount===1&&status('owner').includes('Confirmation complete'),8000);return{guestReceived,exactlyOneAccept,pass:guestReceived&&exactlyOneAccept&&acceptCount===1}}
+async function challenge(){click('owner','#challengeBtn');const broadcastChallenge=await wait(()=>status('guest').includes('Challenge received')&&status('spectator')==='Lobby',8000);const guestReceived=status('guest').includes('Challenge received');return{broadcastChallenge,guestReceived,pass:broadcastChallenge&&guestReceived}}
+async function exactlyOneAccept(){acceptCount=0;click('owner','#challengeBtn');await wait(()=>status('guest').includes('Challenge received'),8000);click('guest','#acceptChallengeBtn');const guestReceived=status('guest').includes('Waiting for start.');const exactlyOneAccept=await wait(()=>acceptCount===1&&status('owner').includes('Waiting for start.'),8000);return{guestReceived,exactlyOneAccept,pass:guestReceived&&exactlyOneAccept&&acceptCount===1}}
 async function declineCancel(){
   click('owner','#challengeBtn');
   await wait(()=>status('guest').includes('Challenge received'),8000);
@@ -64,7 +64,7 @@ async function declineCancel(){
     pass:guestLobby&&ownerLobby,
   };
 }
-async function startAndAccept(){click('owner','#challengeBtn');await wait(()=>status('guest').includes('Challenge received'),8000);click('guest','#acceptChallengeBtn');await wait(()=>status('owner').includes('Confirmation complete'),8000)}
+async function startAndAccept(){click('owner','#challengeBtn');await wait(()=>status('guest').includes('Challenge received'),8000);click('guest','#acceptChallengeBtn');await wait(()=>status('owner').includes('Waiting for start.'),8000)}
 async function preStart(){await startAndAccept();const before=fen('owner');clickSquare('owner','e2');clickSquare('owner','e4');await sleep(300);const preStartBlocked=fen('owner')===before;return{preStartBlocked,pass:preStartBlocked}}
 async function boardParity(){await startAndAccept();click('owner','#startMatchBtn');await wait(()=>status('owner').includes('Match started')&&status('guest').includes('Match started'),8000);clickSquare('owner','e2');clickSquare('owner','e4');await sleep(300);const boardParity=await wait(()=>fen('owner')&&fen('guest')&&fen('owner')===fen('guest'),8000);return{boardParity,pass:boardParity}}
 async function syncJoin(){await startAndAccept();const syncJoin=await wait(()=>!!wins.spectator.document.querySelector('#board'),5000);return{syncJoin,pass:syncJoin}}

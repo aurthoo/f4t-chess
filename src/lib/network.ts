@@ -120,7 +120,7 @@ class NetworkManager implements NetworkManagerLike {
     if (!move) return false;
     this.gameState.incrementSequence();
     this.sendStateSnapshot(this.matchContext.matchState);
-    (this.boardUI as any).projectPosition(this.gameState.getFEN(), { from: move.from, to: move.to });
+    (this.boardUI as any).projectPosition(this.gameState.getFEN(), { from: move.from, to: move.to }, { animate: true });
     return true;
   }
 
@@ -556,7 +556,7 @@ class NetworkManager implements NetworkManagerLike {
       return false;
     }
 
-    (this.boardUI as any).projectPosition(canonicalFen, { from: move.from, to: move.to });
+    (this.boardUI as any).projectPosition(canonicalFen, { from: move.from, to: move.to }, { animate: true });
 
     // Play sound
     this.soundManager.playMoveSound(move);

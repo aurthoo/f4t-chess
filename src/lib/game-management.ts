@@ -284,7 +284,7 @@ export function undoMove(deps: {
   const { gameState, boardUI, moveListManager, updateStatus, updateSetupControls, undoRedo } = deps;
 
   if (!undoRedo.undo()) return;
-  boardUI.setPosition(gameState.getFEN(), false);
+  boardUI.setPosition(gameState.getFEN(), true);
   boardUI.clearHighlights();
   moveListManager.render();
   updateStatus();
@@ -303,7 +303,7 @@ export function redoMove(deps: {
   const { gameState, boardUI, moveListManager, updateStatus, updateSetupControls, undoRedo } = deps;
 
   if (!undoRedo.redo()) return;
-  boardUI.setPosition(gameState.getFEN(), false);
+  boardUI.setPosition(gameState.getFEN(), true);
   boardUI.clearHighlights();
   moveListManager.render();
   updateStatus();
