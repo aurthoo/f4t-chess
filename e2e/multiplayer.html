@@ -34,6 +34,19 @@ function status(name){return text(name,'#match-status')}
 function click(name,selector){wins[name]?.document.querySelector(selector)?.click()}
 function square(name,s){const board=wins[name]?.document.querySelector('#board');return board?.querySelector(`[data-square="${s}"]`)||[...(board?.querySelectorAll('.square')||[])].find(el=>el.dataset.square===s)}
 function clickSquare(name,s){const el=square(name,s);if(!el)return;const o={bubbles:true,cancelable:true,composed:true};el.dispatchEvent(new PointerEvent('pointerdown',o));el.dispatchEvent(new PointerEvent('pointerup',o));el.dispatchEvent(new MouseEvent('click',o))}
+async function runtimeMatchState(name){
+  try{
+    const frame=wins[name];
+    if(!frame?.eval)return null;
+    const runtime=await frame.eval(`(async()=>{
+      const [{matchController},{MATCH_STATES}] = await Promise.all([import('/app.js'),import('/lib/match-controller.js')]);
+      if(!matchController)return null;
+      return {matchId:matchController.matchId,state:matchController.state,startedState:MATCH_STATES.STARTED};
+    })()`);
+    if(!runtime || typeof runtime.state!=='string')return null;
+    return runtime;
+  }catch{return null}
+}
 async function initialize(){await wait(()=>names.every(n=>wins[n]));for(const n of names){try{wins[n].sessionStorage.removeItem('f4t-chess:game:v1')}catch{} }setup();for(let i=0;i<8;i++){await sleep(300);setup()} }
 async function challenge(){click('owner','#challengeBtn');const broadcastChallenge=await wait(()=>status('guest').includes('Challenge received')&&status('spectator')==='Lobby — offer a challenge or wait for one.',8000);const guestReceived=status('guest').includes('Challenge received');return{broadcastChallenge,guestReceived,pass:broadcastChallenge&&guestReceived}}
 async function exactlyOneAccept(){acceptCount=0;click('owner','#challengeBtn');await wait(()=>status('guest').includes('Challenge received'),8000);click('guest','#acceptChallengeBtn');const guestReceived=status('guest').includes('Start pending')||status('guest').includes('Confirmation')||status('guest').includes('accepted');const exactlyOneAccept=await wait(()=>acceptCount===1&&status('owner').includes('Confirmation complete'),8000);return{guestReceived,exactlyOneAccept,pass:guestReceived&&exactlyOneAccept&&acceptCount===1}}
@@ -72,6 +85,13 @@ async function ownerReconnect(){
   const ownerState=status('owner');
   const guestState=status('guest');
   const boardParityResult=await wait(()=>fen('owner')&&fen('guest')&&fen('owner')===fen('guest'),8000);
+  const ownerRuntime=await runtimeMatchState('owner');
+  const guestRuntime=await runtimeMatchState('guest');
+  const runtimeOwnerAvailable=!!ownerRuntime&&typeof ownerRuntime.matchId==='string'&&ownerRuntime.matchId.length>0&&typeof ownerRuntime.state==='string';
+  const runtimeGuestAvailable=!!guestRuntime&&typeof guestRuntime.matchId==='string'&&guestRuntime.matchId.length>0&&typeof guestRuntime.state==='string';
+  const runtimeOwnerMatchIdMatches=runtimeOwnerAvailable&&ownerRuntime.matchId===priorMatchId;
+  const runtimeOwnerStarted=runtimeOwnerAvailable&&ownerRuntime.state===ownerRuntime.startedState;
+  const runtimeGuestStarted=runtimeGuestAvailable&&guestRuntime.state===guestRuntime.startedState;
   let matchSnapshot=null;
   try{matchSnapshot=JSON.parse(wins.owner.sessionStorage.getItem('f4t-chess:game:v1'))}catch{}
   const recoverableMatchSnapshot=!!matchSnapshot&&typeof matchSnapshot.matchId==='string'&&matchSnapshot.matchId.length>0&&matchSnapshot.authorityRole==='OWNER'&&typeof matchSnapshot.fen==='string'&&matchSnapshot.fen.length>0&&Array.isArray(matchSnapshot.moves)&&Number.isFinite(matchSnapshot.white)&&Number.isFinite(matchSnapshot.black)&&Number.isFinite(matchSnapshot.moveSequence)&&Number.isFinite(matchSnapshot.lastAcknowledgedSequence);
@@ -87,8 +107,15 @@ async function ownerReconnect(){
     priorGuestState,
     ownerState,
     guestState,
+    ownerRuntime,
+    guestRuntime,
+    runtimeOwnerAvailable,
+    runtimeGuestAvailable,
+    runtimeOwnerMatchIdMatches,
+    runtimeOwnerStarted,
+    runtimeGuestStarted,
     boardParity:boardParityResult,
-    pass:prior.pass&&priorMatchRestored&&ownerReconnect&&boardParityResult,
+    pass:prior.pass&&priorMatchRestored&&ownerReconnect&&boardParityResult&&runtimeOwnerAvailable&&runtimeGuestAvailable&&runtimeOwnerMatchIdMatches&&runtimeOwnerStarted&&runtimeGuestStarted,
   };
 }
 async function report(result){const scenario=new URLSearchParams(location.search).get('scenario')||'challenge';const report={scenario,...result,pass:result.pass===true};document.getElementById('report').textContent=JSON.stringify(report,null,2);window.parent.postMessage({type:'E2E_REPORT',report},ORIGIN)}
