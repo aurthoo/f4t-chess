@@ -268,7 +268,13 @@ test('guest applies active MATCH_MOVE payload and acknowledges move', () => {
   });
 
   assert.deepEqual(guestState.getHistory(), ['e4', 'e5']);
-  assert.ok(sent.some(message => message.type === 'ACK' && message.seq === 2));
+  assert.ok(sent.some(message =>
+    message.type === 'ACK' &&
+    message.matchId === 'match-1' &&
+    message.senderId === 'guest' &&
+    message.seq === 2 &&
+    message.payload?.seq === 2
+  ));
 });
 
 test('active snapshot projection sends a snapshot acknowledgement', () => {
@@ -306,5 +312,11 @@ test('active snapshot projection sends a snapshot acknowledgement', () => {
     },
   });
 
-  assert.ok(sent.some(message => message.type === 'ACK' && message.seq === 1));
+  assert.ok(sent.some(message =>
+    message.type === 'ACK' &&
+    message.matchId === 'match-1' &&
+    message.senderId === 'guest' &&
+    message.seq === 1 &&
+    message.payload?.seq === 1
+  ));
 });

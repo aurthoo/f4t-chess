@@ -14,6 +14,7 @@ function createNetwork(t) {
   let moveHandled = 0;
   const gameState = {
     getAcknowledgedSequence: () => 0,
+    updateAcknowledgedSequence: () => {},
     applyOpponentMove: () => {
       moveHandled += 1;
       return null;
@@ -62,4 +63,37 @@ test('setMatchContext replaces context and clear requires trusted context', (t) 
 
   network.setMatchContext({});
   assert.deepEqual(network.matchContext, {});
+});
+
+test('active match rejects un-enveloped ACK messages', (t) => {
+  const { network } = createNetwork(t);
+  let acknowledged = null;
+  network.gameState.updateAcknowledgedSequence = sequence => {
+    acknowledged = sequence;
+  };
+  network.setMatchContext({
+    active: true,
+    matchId: 'match-1',
+    participantIds: ['alice', 'bob'],
+  });
+
+  network.handleMessage({ from: 'alice', data: { type: 'ACK', seq: 1 } });
+  assert.equal(acknowledged, null);
+});
+
+test('active match handles match-bound ACK envelopes', (t) => {
+  const { network } = createNetwork(t);
+  let acknowledged = null;
+  network.gameState.updateAcknowledgedSequence = sequence => {
+    acknowledged = sequence;
+  };
+  network.setMatchContext({
+    active: true,
+    matchId: 'match-1',
+    participantIds: ['alice', 'bob'],
+  });
+  const envelope = createMatchEnvelope('alice', 'match-1', 1, 'ACK', { seq: 1 });
+
+  network.handleMessage({ from: 'alice', data: envelope });
+  assert.equal(acknowledged, 1);
 });
