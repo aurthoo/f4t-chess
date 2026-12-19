@@ -25,6 +25,7 @@ export function cacheElements(elements: Elements): void {
   elements.fen = document.getElementById('fen') as HTMLElement;
   elements.playerId = document.getElementById('player-id') ?? undefined;
   elements.appVersion = document.getElementById('app-version') as HTMLElement;
+  elements.appAuthor = document.getElementById('app-author') as HTMLElement;
 }
 
 /** Update the status display. */

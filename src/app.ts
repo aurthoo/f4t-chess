@@ -65,6 +65,7 @@ const elements: Elements = {
   fen: document.getElementById('fen') as HTMLElement,
   playerId: document.getElementById('player-id') ?? undefined,
   appVersion: document.getElementById('app-version') as HTMLElement,
+  appAuthor: document.getElementById('app-author') as HTMLElement,
 };
 
 // Core modules
@@ -290,6 +291,9 @@ async function init(): Promise<void> {
       const pkg = await res.json();
       if (elements.appVersion && pkg.version) {
         elements.appVersion.textContent = `v${pkg.version}`;
+      }
+      if (elements.appAuthor && pkg.author) {
+        elements.appAuthor.textContent = pkg.author;
       }
     }
   } catch {

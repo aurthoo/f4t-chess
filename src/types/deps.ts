@@ -24,6 +24,7 @@ export interface Elements {
   fen: HTMLElement;
   playerId?: HTMLElement;
   appVersion?: HTMLElement;
+  appAuthor?: HTMLElement;
 }
 
 // ============================================
