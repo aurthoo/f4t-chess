@@ -304,6 +304,8 @@
       <button id="newGameBtn" class="btn btn-success" disabled>New Game</button>
       <button id="rematchBtn" class="btn btn-primary" style="display: none;">Rematch</button>
       <button id="pgnExportBtn" class="btn btn-secondary" style="display: none;">Export PGN</button>
+      <input type="text" id="chatInput" class="btn btn-secondary" style="flex: 1; border-radius: 4px; padding: 4px; border: 1px solid #ddd; background: transparent; color: #fff; margin-left: 8px; min-width: 120px;" placeholder="gg wp" disabled />
+      <button id="sendChatBtn" class="btn btn-secondary" style="display: none; margin-left: 4px;">Send</button>
       <select id="timeControl" class="btn btn-secondary" disabled>
         <option value="1+0">1+0</option>
         <option value="3+0">3+0</option>
@@ -362,5 +364,9 @@
   
   <!-- Main App -->
   <script type="module" src="./app.js"></script>
+  <div id="chat-container" style="margin-top: 12px; max-height: 150px; overflow-y: auto; font-size: 0.75rem; background: #f8f8f8; padding: 8px; border-radius: 4px; display: none;">
+    <div style="font-size: 0.7rem; color: #666;">Chat</div>
+    <div id="chat-messages" style="height: 100px;"></div>
+  </div>
 </body>
 </html>

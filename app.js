@@ -61,6 +61,8 @@ const elements = {
   newGameBtn: null,
   rematchBtn: null,
   pgnExportBtn: null,
+  chatInput: null,
+  sendChatBtn: null,
   timeControl: null,
 };
 
@@ -363,7 +365,7 @@ function handleChessMessage({ from, data }) {
     sendGameState();
   } else if (data.type === CHESS_MSG.SYNC_RESPONSE) {
     loadGameState(data);
-  } else if (data.type === CHESS_MSG.ACK) {
+  } else if (data.type === "CHAT") {  // Opponent sent a chat message  const chatLine = document.createElement("div");  chatLine.style.cssText = "padding: 4px 8px; margin: 4px 0; background: #f0f0f0; border-radius: 4px; font-size: 0.75rem";  chatLine.textContent = `from ${data.from}: ${data.text}`;  const chatContainer = document.getElementById("chat-container");  if (chatContainer) {  chatContainer.appendChild(chatLine);  chatContainer.scrollTop = chatContainer.scrollHeight;  }  }  } else if (data.type === CHESS_MSG.ACK) {
     // Opponent acknowledged our move
     lastAcknowledgedSequence = data.seq;
     // Optionally: remove move highlighting after ACK
@@ -641,6 +643,8 @@ async function init() {
   elements.newGameBtn = document.getElementById('newGameBtn');
   elements.rematchBtn = document.getElementById('rematchBtn');
   elements.pgnExportBtn = document.getElementById('pgnExportBtn');
+  elements.chatInput = document.getElementById('chatInput');
+  elements.sendChatBtn = document.getElementById('sendChatBtn');
   elements.boardContainer = document.getElementById('board');
 
   // Set up Free4Talk event handlers
@@ -702,6 +706,7 @@ async function init() {
   elements.resignBtn.onclick = resign;
   elements.newGameBtn.onclick = newGame;
   elements.rematchBtn.onclick = rematch;
+  elements.sendChatBtn.onclick = sendChat;
   elements.timeControl.onchange = onTimeControlChange;
   elements.chessVariant.onchange = onVariantChange;
   elements.newGameBtn.style.display = 'none';
@@ -840,6 +845,8 @@ function navigateToMove(moveIndex) {
   document.getElementById('move-list-panel').style.display = 'none';
 }
 
+
+/** Send a chat message */function sendChat() {  const message = elements.chatInput.value.trim();  if (!message) return;  // Send via Free4Talk MESSAGE protocol  Free4TalkClient.sendMessage(null, { type: "CHAT", text: message });  elements.chatInput.value = "";  elements.chatInput.disabled = true;  setTimeout(() => { elements.chatInput.disabled = false; }, 100);}
 /** Start the app *//** Start the app */
 init();
 export { init, newGame };
