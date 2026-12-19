@@ -539,10 +539,7 @@ async function run() {
   let result;
   if (acceptanceMode) {
     await sleep(200);
-    await waitFor(() => {
-      try { return frame.contentDocument?.getElementById('report')?.textContent !== 'running...'; } catch { return false; }
-    }, 45000);
-    try { document.getElementById('report').textContent = frame.contentDocument.getElementById('report').textContent; } catch (error) { document.getElementById('report').textContent = JSON.stringify({ pass: false, error: String(error) }); }
+    await waitFor(() => document.getElementById('report').textContent !== 'running...', 45000);
     return;
   }
   try {
@@ -560,6 +557,10 @@ async function run() {
   document.getElementById('report').textContent = JSON.stringify(result, null, 2);
 }
 
+window.addEventListener('message', (event) => {
+  if (event.origin !== ORIGIN || event.data?.type !== 'E2E_REPORT') return;
+  document.getElementById('report').textContent = JSON.stringify(event.data.report, null, 2);
+});
 run();
 </script>
 </body>

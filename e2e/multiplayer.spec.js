@@ -170,6 +170,7 @@ test('realtime acceptance: broadcast challenge', async ({ page }) => {
 
 test('realtime acceptance: exactly one accept', async ({ page }) => {
   const data = await realtimeAcceptance(page, 'exactly-one-accept');
+  expect(data.pass).toBe(true);
   expect(data.guestReceived).toBe(true);
   expect(data.exactlyOneAccept).toBe(true);
 });
@@ -181,30 +182,36 @@ test('realtime acceptance: decline/cancel', async ({ page }) => {
 
 test('realtime acceptance: pre-start move blocking', async ({ page }) => {
   const data = await realtimeAcceptance(page, 'pre-start');
+  expect(data.pass).toBe(true);
   expect(data.preStartBlocked).toBe(true);
 });
 
 test('realtime acceptance: owner guest board parity', async ({ page }) => {
   const data = await realtimeAcceptance(page, 'board-parity');
+  expect(data.pass).toBe(true);
   expect(data.boardParity).toBe(true);
 });
 
 test('realtime acceptance: sync join', async ({ page }) => {
   const data = await realtimeAcceptance(page, 'sync-join');
+  expect(data.pass).toBe(true);
   expect(data.syncJoin).toBe(true);
 });
 
 test('realtime acceptance: stale/duplicate move', async ({ page }) => {
   const data = await realtimeAcceptance(page, 'stale-duplicate');
+  expect(data.pass).toBe(true);
   expect(data.staleDuplicateSafe).toBe(true);
 });
 
 test('realtime acceptance: clock authority', async ({ page }) => {
   const data = await realtimeAcceptance(page, 'clock-authority');
+  expect(data.pass).toBe(true);
   expect(data.clockAuthority).toBe(true);
 });
 
 test('realtime acceptance: owner reconnect', async ({ page }) => {
   const data = await realtimeAcceptance(page, 'owner-reconnect');
+  expect(data.pass).toBe(true);
   expect(data.ownerReconnect).toBe(true);
 });
