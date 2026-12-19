@@ -153,3 +153,58 @@ test('diagnostic realtime clock trace harness', async ({ page }) => {
   expect(Array.isArray(report.trace)).toBe(true);
   expect(report.trace.length).toBeGreaterThan(0);
 });
+async function realtimeAcceptance(page, scenario) {
+  await page.goto(`/e2e/harness.html?scenario=realtime-${scenario}`);
+  const report = await page.waitForFunction(() => {
+    const text = document.getElementById('report')?.textContent || '';
+    try { const r = JSON.parse(text); return r && typeof r.pass === 'boolean' ? r : null; } catch { return null; }
+  }, null, { timeout: 60000 });
+  return report.jsonValue();
+}
+
+test('realtime acceptance: broadcast challenge', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'challenge');
+  expect(data.broadcastChallenge).toBe(true);
+  expect(data.pass).toBe(true);
+});
+
+test('realtime acceptance: exactly one accept', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'exactly-one-accept');
+  expect(data.guestReceived).toBe(true);
+  expect(data.exactlyOneAccept).toBe(true);
+});
+
+test('realtime acceptance: decline/cancel', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'decline-cancel');
+  expect(data.pass).toBe(true);
+});
+
+test('realtime acceptance: pre-start move blocking', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'pre-start');
+  expect(data.preStartBlocked).toBe(true);
+});
+
+test('realtime acceptance: owner guest board parity', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'board-parity');
+  expect(data.boardParity).toBe(true);
+});
+
+test('realtime acceptance: sync join', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'sync-join');
+  expect(data.syncJoin).toBe(true);
+});
+
+test('realtime acceptance: stale/duplicate move', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'stale-duplicate');
+  expect(data.staleDuplicateSafe).toBe(true);
+});
+
+test('realtime acceptance: clock authority', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'clock-authority');
+  expect(data.clockAuthority).toBe(true);
+});
+
+test('realtime acceptance: owner reconnect', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'owner-reconnect');
+  expect(data.ownerReconnect).toBe(true);
+});

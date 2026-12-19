@@ -18,6 +18,8 @@ const STORAGE_KEY = 'f4t-chess:game:v1';
 const scenario = new URLSearchParams(location.search).get('scenario') || 'owner';
 const frame = document.getElementById('app');
 let win = frame.contentWindow;
+const acceptanceMode = scenario.startsWith('realtime-');
+if (acceptanceMode) frame.src = '/e2e/multiplayer.html?scenario=' + encodeURIComponent(scenario);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const CONTROL_COMMANDS = new Set(['ME', 'PARTICIPANT_LIST', 'READY', 'DISPLAY_MODE']);
@@ -535,6 +537,14 @@ async function undoRedoScenario() {
 
 async function run() {
   let result;
+  if (acceptanceMode) {
+    await sleep(200);
+    await waitFor(() => {
+      try { return frame.contentDocument?.getElementById('report')?.textContent !== 'running...'; } catch { return false; }
+    }, 45000);
+    try { document.getElementById('report').textContent = frame.contentDocument.getElementById('report').textContent; } catch (error) { document.getElementById('report').textContent = JSON.stringify({ pass: false, error: String(error) }); }
+    return;
+  }
   try {
     if (scenario === 'guest') result = await guestScenario();
     else if (scenario === 'spectator') result = await spectatorScenario();
