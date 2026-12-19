@@ -3,10 +3,14 @@
 A real-time multiplayer chess game for the Free4Talk External App Store. Built with vanilla JS ES modules, chess.js, cm-chessboard, and the Free4Talk postMessage protocol.
 
 ## Commands
+
 - `npm run dev` — serves at http://localhost:3456 via `npx serve .`
 - `npm test` — runs `node --test` over `test/*.test.js`
 
 ## Guidelines
+
+- [Before You Start](docs/Before-You-Start.md)
+- [Integration Guide](docs/Integration-Protocol.md)
 - [Code Style](docs/agent-instructions/code-style.md)
 - [Testing](docs/agent-instructions/testing.md)
 - [Git Workflow](docs/agent-instructions/git-workflow.md)

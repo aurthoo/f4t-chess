@@ -329,7 +329,7 @@
     }
 
     .board-wrapper {
-      padding: 20px;
+      padding: 0px;
       display: flex;
       justify-content: center;
     }
@@ -467,7 +467,7 @@
       }
 
       .board-wrapper {
-        padding: 10px;
+        padding: 0px;
       }
 
       #board {
@@ -628,14 +628,34 @@
         <div id="player-color" class="player-color me">You: <span id="player-color-value">?</span></div>
         <div id="opponent-color" class="player-color opponent">Opponent: <span id="opponent-color-value">?</span></div>
       </div>
-      <!-- <div id="player-profile" style="margin-left: 12px; font-size: 0.8rem; color: #666; white-space: nowrap;">
-        <span id="player-id" style="color: #fff;">????</span>
-      </div> -->
+      <div class="participant-profiles" style="display:flex; gap:12px; align-items:center;">
+        <div class="participant-profile" style="display:flex; gap:4px; align-items:center;">
+          <span>You</span>
+          <div id="player-avatar-profile"></div>
+          <div id="player-name-profile"></div>
+        </div>
+        <div class="participant-profile" style="display:flex; gap:4px; align-items:center;">
+          <span>Opponent</span>
+          <div id="opponent-avatar-profile"></div>
+          <div id="opponent-name-profile"></div>
+        </div>
+      </div>
     </div>
 
     <div class="board-wrapper">
       <div id="board"></div>
     </div>
+
+    <section id="match-lobby" aria-label="Match lobby">
+      <div id="match-status" class="status">Lobby — offer a challenge or wait for one.</div>
+      <div class="controls">
+        <button id="challengeBtn" class="btn btn-primary">Challenge opponent</button>
+        <button id="acceptChallengeBtn" class="btn btn-success" disabled>Accept challenge</button>
+        <button id="declineChallengeBtn" class="btn btn-danger" disabled>Decline challenge</button>
+        <button id="cancelChallengeBtn" class="btn btn-secondary" disabled>Cancel challenge</button>
+        <button id="startMatchBtn" class="btn btn-primary" disabled>Start match</button>
+      </div>
+    </section>
 
     <div class="controls">
       <button id="drawBtn" class="btn btn-secondary" disabled>Offer Draw</button>

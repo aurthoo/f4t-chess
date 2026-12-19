@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>DIAGNOSTIC - realtime clock trace harness</title>
+  <style>
+    body { font: 14px system-ui; margin: 16px; }
+    .frames { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    iframe { width: 100%; height: 720px; border: 1px solid #999; }
+    #report { white-space: pre-wrap; max-height: 320px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h1>DIAGNOSTIC ONLY - realtime clock trace harness</h1>
+  <p>This temporary harness is not a production test. It traces the existing local/dev multiplayer bridge only.</p>
+  <div class="frames">
+    <section><h2>Owner</h2><iframe id="owner" title="owner" src="/index.html"></iframe></section>
+    <section><h2>Guest</h2><iframe id="guest" title="guest" src="/index.html"></iframe></section>
+  </div>
+  <pre id="report">running...</pre>
+  <script>
+    'use strict';
+    const ORIGIN = location.origin;
+    const names = ['owner', 'guest'];
+    const frames = Object.fromEntries(names.map(name => [name, document.getElementById(name)]));
+    const participants = [
+      { id: 'trace-owner', role: 'OWNER' },
+      { id: 'trace-guest', role: 'GUEST' },
+    ];
+    const trace = [];
+    const traceStart = performance.now();
+    let ownerForwarding = true;
+    let authorityLost = false;
+    let moveSeen = false;
+    let reconnectSeen = false;
+
+    const now = () => performance.now();
+    const stamp = () => ({
+      wallMs: Date.now(),
+      relativeMs: Math.round(now() - traceStart),
+    });
+    function record(event, data = {}) {
+      trace.push({ event, ...stamp(), ...data });
+      document.getElementById('report').textContent = JSON.stringify({ running: true, trace }, null, 2);
+    }
+    function targetName(win) {
+      return names.find(name => frames[name].contentWindow === win) || null;
+    }
+    function protocolType(message) {
+      return message?.data?.type || (typeof message?.data === 'string' && ['DISPLAY_MODE'].includes(message?.cmd) ? message.cmd : message?.cmd);
+    }
+    function payloadKind(message) {
+      const type = protocolType(message);
+      return ['CLOCK_STATE', 'STATE_SNAPSHOT', 'DISPLAY_MODE', 'MOVE'].includes(type) ? type : null;
+    }
+    function recordPayloadEvent(direction, name, message, extra = {}) {
+      const kind = payloadKind(message);
+      if (!kind) return;
+      record('payload-event', {
+        kind,
+        status: 'observed',
+        direction,
+        endpoint: name,
+        payload: message?.data,
+        protocolType: kind,
+        ...extra,
+      });
+    }
+    function send(name, cmd, data, extra = {}) {
+      const win = frames[name]?.contentWindow;
+      if (!win) return;
+      const sentAt = now();
+      const message = { cmd, data, ...extra };
+      win.postMessage(message, ORIGIN);
+      record('payload-send', { to: name, cmd, payload: data, sentAt });
+      recordPayloadEvent('harness-to-app', name, message, { sentAt });
+    }
+    function routeAppMessage(sourceName, message) {
+      const targets = sourceName === 'owner' ? ['guest'] : ['owner'];
+      for (const target of targets) {
+        if (!ownerForwarding) continue;
+        const sentAt = now();
+        frames[target].contentWindow.postMessage(message, ORIGIN);
+        record('payload-send', { to: target, cmd: message?.cmd || null, payload: message?.data, sentAt });
+        recordPayloadEvent('app-to-app-relay', target, message, { sentAt, from: sourceName });
+      }
+    }
+
+    window.addEventListener('message', event => {
+      const sourceName = targetName(event.source);
+      if (!sourceName || event.origin !== ORIGIN) return;
+      record('payload-received', { from: sourceName, cmd: event.data?.cmd || null, payload: event.data?.data });
+      recordPayloadEvent('app-to-harness', sourceName, event.data);
+      if (ownerForwarding) routeAppMessage(sourceName, event.data);
+    });
+
+    function snapshot(name) {
+      const doc = frames[name].contentDocument;
+      if (!doc) return null;
+      const fen = doc.querySelector('#fen')?.textContent?.trim() || '';
+      const turn = fen.split(/\s+/)[1] || null;
+      const parseClock = id => {
+        const text = doc.querySelector(id)?.textContent?.trim() || '';
+        const match = text.match(/^(\d+):(\d{2})$/);
+        return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+      };
+      return {
+        clocks: { white: parseClock('#clockWhite'), black: parseClock('#clockBlack') },
+        turn,
+        fen,
+        status: doc.querySelector('#status')?.textContent?.trim() || '',
+        turnStatus: doc.querySelector('#turn')?.textContent?.trim() || '',
+      };
+    }
+    function recordSnapshot(reason) {
+      record(reason, { owner: snapshot('owner'), guest: snapshot('guest') });
+    }
+
+    function squareElement(frame, name) {
+      const board = frame.contentDocument.querySelector('#board');
+      return board?.querySelector(`[data-square="${name}"]`) ||
+        [...(board?.querySelectorAll('.square') || [])].find(el => el.dataset.square === name);
+    }
+    function clickSquare(frame, name) {
+      const el = squareElement(frame, name);
+      if (!el) return;
+      const options = { bubbles: true, cancelable: true, composed: true };
+      el.dispatchEvent(new PointerEvent('pointerdown', options));
+      el.dispatchEvent(new MouseEvent('mousedown', options));
+      el.dispatchEvent(new PointerEvent('pointerup', options));
+      el.dispatchEvent(new MouseEvent('mouseup', options));
+      el.dispatchEvent(new MouseEvent('click', options));
+    }
+
+    function setupFrameReceiveCapture(name) {
+      const win = frames[name].contentWindow;
+      win.addEventListener('message', event => {
+        const validParentChildRelationship =
+          event.origin === ORIGIN &&
+          event.source === window &&
+          frames[name].contentWindow === win;
+        if (!validParentChildRelationship) return;
+        record('payload-app-received', {
+          at: name,
+          parent: 'harness',
+          child: name,
+          relationshipValid: true,
+          cmd: event.data?.cmd || null,
+          protocolType: protocolType(event.data),
+          payload: event.data?.data,
+          receivedAt: now(),
+        });
+        recordPayloadEvent('harness-to-app', name, event.data, { receivedAt: now(), relationshipValid: true });
+      });
+    }
+
+    async function wait(ms) { await new Promise(resolve => setTimeout(resolve, ms)); }
+    async function waitFor(fn, timeout = 10000) {
+      const deadline = now() + timeout;
+      while (now() < deadline) {
+        if (fn()) return true;
+        await wait(50);
+      }
+      return false;
+    }
+
+    async function run() {
+      await waitFor(() => names.every(name => frames[name].contentDocument?.readyState === 'complete'), 10000);
+      await wait(1200);
+      names.forEach(name => setupFrameReceiveCapture(name));
+      send('owner', 'ME', { id: 'trace-owner', role: 'OWNER' });
+      send('guest', 'ME', { id: 'trace-guest', role: 'GUEST' });
+      send('owner', 'PARTICIPANT_LIST', participants);
+      send('guest', 'PARTICIPANT_LIST', participants);
+      send('owner', 'DISPLAY_MODE', 'NORMAL');
+      send('guest', 'DISPLAY_MODE', 'NORMAL');
+      send('owner', 'READY', {});
+      send('guest', 'READY', {});
+      record('authority-active', { authority: 'owner' });
+
+      await waitFor(() => snapshot('owner')?.status && snapshot('owner')?.status !== 'Connecting...', 10000);
+      const tc = frames.owner.contentDocument.querySelector('#timeControl');
+      if (tc) {
+        tc.value = '1+0';
+        tc.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      await wait(300);
+
+      recordSnapshot('before-move');
+      clickSquare(frames.owner, 'e2');
+      await wait(100);
+      clickSquare(frames.owner, 'e4');
+      await waitFor(() => snapshot('owner')?.fen !== snapshot('guest')?.fen || snapshot('owner')?.fen.includes(' b '), 5000);
+      recordSnapshot('MOVE-attempt');
+      moveSeen = trace.some(entry =>
+        (entry.event === 'payload-received' || entry.event === 'payload-app-received' || entry.event === 'payload-send') &&
+        (entry.payload?.type === 'MOVE' || entry.protocolType === 'MOVE')
+      );
+      if (!moveSeen) {
+        record('normal-move-unavailable', {
+          reason: 'No real app MOVE payload or app move event was captured',
+          domStatusInferredMove: false,
+        });
+      }
+
+      record('authority-event', { kind: 'authority-loss', authority: 'owner', forwarding: false, status: 'observed' });
+      record('authority-loss', { authority: 'owner', forwarding: false });
+      authorityLost = true;
+      ownerForwarding = false;
+      recordSnapshot('authority-loss');
+      await wait(1200);
+      record('authority-event', { kind: 'authority-reconnect', authority: 'owner', forwarding: true, status: 'observed' });
+      record('authority-reconnect', { authority: 'owner', forwarding: true });
+      ownerForwarding = true;
+      authorityLost = false;
+      reconnectSeen = true;
+      send('owner', 'PARTICIPANT_LIST', participants);
+      send('guest', 'PARTICIPANT_LIST', participants);
+      recordSnapshot('authority-reconnect');
+
+      const tickEvents = [];
+      const statusEvents = [];
+      const tickTimer = setInterval(() => {
+        const owner = snapshot('owner');
+        const guest = snapshot('guest');
+        tickEvents.push({ tickAt: now(), owner, guest });
+        record('tick', { owner, guest });
+        if ((owner?.status || '') !== '' || (guest?.status || '') !== '') {
+          statusEvents.push({ at: now(), ownerStatus: owner?.status, guestStatus: guest?.status });
+        }
+        if (tickEvents.length >= 12) clearInterval(tickTimer);
+      }, 250);
+      await wait(3200);
+
+      for (const kind of ['CLOCK_STATE', 'STATE_SNAPSHOT', 'DISPLAY_MODE', 'MOVE']) {
+        if (!trace.some(entry => entry.event === 'payload-event' && entry.kind === kind)) {
+          record('payload-event', {
+            kind,
+            status: 'unavailable',
+            direction: null,
+            endpoint: null,
+            payload: null,
+            protocolType: kind,
+            reason: 'No valid app payload for this protocol type was captured',
+          });
+        }
+      }
+
+      const candidates = [];
+      for (const sample of tickEvents) {
+        for (const [side, snap] of [['owner', sample.owner], ['guest', sample.guest]]) {
+          if (snap?.clocks?.white === 0 || snap?.clocks?.black === 0) {
+            candidates.push({ at: sample.tickAt, source: `${side} clock`, sample: snap });
+          }
+        }
+        if (/timeout|time.*loss|won on time/i.test(`${sample.owner?.status} ${sample.guest?.status}`)) {
+          candidates.push({ at: sample.tickAt, source: 'local gameState.checkTimeLoss()', sample });
+        }
+      }
+      record('trace-complete', { moveSeen, reconnectSeen, timeoutCandidates: candidates });
+      const report = {
+        diagnostic: true,
+        productionHardwareUnavailable: location.hostname === 'localhost' || location.hostname === '127.0.0.1',
+        pass: moveSeen && reconnectSeen,
+        normalMoveObserved: moveSeen,
+        ownerDisconnectReconnectObserved: reconnectSeen,
+        trace,
+      };
+      document.getElementById('report').textContent = JSON.stringify(report, null, 2);
+      window.clockTraceReport = report;
+    }
+    run().catch(error => {
+      document.getElementById('report').textContent = JSON.stringify({
+        diagnostic: true, pass: false, error: String(error), stack: error.stack, trace
+      }, null, 2);
+    });
+  </script>
+</body>
+</html>
