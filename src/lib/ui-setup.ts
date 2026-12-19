@@ -78,6 +78,8 @@ export function updateSetupControls(
     if (elements.chessVariant) elements.chessVariant.disabled = inProgress;
 
     const canAct = !gameOver;
+    if (elements.drawBtn) elements.drawBtn.disabled = !inProgress;
+    if (elements.resignBtn) elements.resignBtn.disabled = !inProgress;
     if (elements.undoBtn) elements.undoBtn.disabled = !canAct || !canUndo;
     if (elements.redoBtn) elements.redoBtn.disabled = !canAct || !canRedo;
   }

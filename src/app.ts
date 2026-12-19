@@ -265,6 +265,11 @@ function updateMatchUI(): void {
     startBtn.disabled =
       snapshot.state !== MATCH_STATES.START_PENDING || matchController.localRole !== 'OWNER';
 
+  const lobbyStarted = snapshot.state === MATCH_STATES.STARTED;
+  [challengeBtn, acceptBtn, declineBtn, cancelBtn, startBtn].forEach((btn) => {
+    if (btn) btn.style.display = lobbyStarted ? 'none' : 'inline-block';
+  });
+
   if (snapshot.state === MATCH_STATES.STARTED) boardUI.enableMoveInput();
   else boardUI.disableMoveInput();
 }
