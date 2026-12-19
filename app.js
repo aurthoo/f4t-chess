@@ -74,6 +74,7 @@ const deps = {
   elements,
   moveListManager,
   undoRedo,
+  matchController,
 
   // Time control
   readTimeControlSettings,
@@ -84,6 +85,7 @@ const deps = {
   saveSnapshot,
   loadSnapshot,
   restoreSnapshot,
+  reconcileAuthorityPresence,
 
   // UI functions
   cacheElements,
@@ -220,6 +222,36 @@ async function init() {
   });
   Free4Talk.on('participant-list', participants => {
     matchController.setParticipants(participants);
+    const authorityPresent = participants.some(participant =>
+      participant &&
+      typeof participant === 'object' &&
+      participant.role === 'OWNER'
+    );
+    if (matchController.state === MATCH_STATES.STARTED && !authorityPresent) {
+      matchController.state = MATCH_STATES.PAUSED;
+      clock.pause();
+      deps.persistGame();
+      const matchStatus = document.getElementById('match-status');
+      if (matchStatus) matchStatus.textContent = 'Match paused: host disconnected';
+    } else if (
+      matchController.state === MATCH_STATES.PAUSED &&
+      matchController.localRole === 'OWNER' &&
+      authorityPresent
+    ) {
+      const snapshot = loadSnapshot(sessionStorage);
+      const reconciliation = reconcileAuthorityPresence({
+        localRole: matchController.localRole,
+        authorityPresent,
+        snapshot,
+      });
+      if (reconciliation.resume && deps.restorePersistedGame(snapshot)) {
+        matchController.resumeMatch();
+        clock.resume();
+      } else if (reconciliation.state === 'ABANDONED') {
+        matchController.finishMatch();
+      }
+    }
+    updateMatchUI();
   });
   Free4Talk.on('message', message => {
     const envelope = message?.data ?? message;
