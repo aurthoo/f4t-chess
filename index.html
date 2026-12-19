@@ -194,22 +194,54 @@
     }
     
     @media (max-width: 480px) {
-      body {
-        padding: 8px;
-      }
-      
-      .header h1 {
-        font-size: 1.25rem;
-      }
-      
-      .controls {
-        flex-direction: column;
-      }
-      
-      .btn {
-        width: 100%;
-      }
-    }
+          body {
+            padding: 8px;
+          }
+
+          .header h1 {
+            font-size: 1.25rem;
+          }
+
+          .controls {
+            flex-direction: column;
+            gap: 8px;
+          }
+
+          .btn {
+            width: 100%;
+            padding: 12px;
+            font-size: 1rem;
+          }
+
+          .board-wrapper {
+            padding: 10px;
+          }
+
+          #board {
+            max-width: 400px;
+            aspect-ratio: 1;
+          }
+
+          .status-bar {
+            padding: 8px;
+            font-size: 0.8rem;
+          }
+
+          .turn-info,
+          .game-info {
+            font-size: 0.7rem;
+          }
+
+          .game-info {
+            max-height: 100px;
+          }
+        }
+
+        @media (orientation: portrait) and (max-width: 480px) {
+          #board {
+            max-width: 300px;
+          }
+        }
     
     /* Dark mode support */
     @media (prefers-color-scheme: dark) {

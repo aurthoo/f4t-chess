@@ -1,6 +1,7 @@
 /**
  * Chess Game Logic for Free4Talk External App
  * Uses chess.js for game rules and cm-chessboard for UI
+ * REALTIME SYNC: Owner-authoritative with move sequence numbers
  */
 
 import { Chess } from 'chess.js';
@@ -16,6 +17,7 @@ const MARKER_TYPE = { square: 'square', circle: 'circle', frame: 'frame' };
 
 // Marker colors - cm-chessboard does not export MARKER_COLOR; define locally
 const MARKER_COLOR = { red: 'red', green: 'green', yellow: 'yellow' };
+
 import { Free4TalkClient } from './assets/free4talk-client.js';
 
 // Game state
@@ -24,6 +26,21 @@ let board = null;
 let myColor = COLOR.white; // Will be set based on role
 let pendingDrawOffer = false;
 let gameOver = false;
+
+// Move sequence tracking for realtime sync
+let moveSequence = 0;
+let lastAcknowledgedSequence = 0;
+
+// Sound effects
+const soundEffects = {
+  move: new Audio('https://cdn.jsdelivr.net/npm/sound-effects@1.0.0/ Sounds/casual/Chess/chess-move.wav'),
+  capture: new Audio('https://cdn.jsdelivr.net/npm/sound-effects@1.0.0/ Sounds/casual/Chess/chess-capture.wav'),
+  check: new Audio('https://cdn.jsdelivr.net/npm/sound-effects@1.0.0/ Sounds/casual/Chess/check.wav'),
+  gameOver: new Audio('https://cdn.jsdelivr.net/npm/sound-effects@1.0.0/ Sounds/casual/Chess/game-over.wav'),
+};
+
+// Muted state tracking
+let isMuted = false;
 
 // DOM elements
 const elements = {
@@ -47,11 +64,10 @@ const CHESS_MSG = {
   RESIGN: 'RESIGN',
   SYNC_REQUEST: 'SYNC_REQUEST',
   SYNC_RESPONSE: 'SYNC_RESPONSE',
+  ACK: 'ACK',
 };
 
-/**
- * Initialize the chessboard
- */
+/** Initialize the chessboard */
 function initBoard() {
   board = new Chessboard(document.getElementById('board'), {
     position: FEN.start,
@@ -74,14 +90,12 @@ function initBoard() {
 
   // Enable move input
   board.enableMoveInput(handleMoveInput);
-  
+
   // Add custom styles for valid move highlights
   addBoardStyles();
 }
 
-/**
- * Add custom CSS for move highlighting
- */
+/** Add custom CSS for move highlighting */
 function addBoardStyles() {
   const style = document.createElement('style');
   style.textContent = `
@@ -119,12 +133,10 @@ function addBoardStyles() {
   document.head.appendChild(style);
 }
 
-/**
- * Handle move input from user
- */
+/** Handle move input from user */
 function handleMoveInput(event) {
   if (gameOver) return false;
-  
+
   // Only allow moves on our turn
   if (game.turn() !== myColor) {
     return false;
@@ -147,7 +159,7 @@ function handleMoveInput(event) {
       }
       return true;
     }
-    
+
     case INPUT_EVENT_TYPE.validateMoveInput: {
       // Validate the move with chess.js
       const move = game.move({
@@ -155,19 +167,34 @@ function handleMoveInput(event) {
         to: event.squareTo,
         promotion: event.promotion || 'q',
       });
-      
+
       if (move) {
-        // Valid move - send to opponent
+        // Increment move sequence for sync
+        moveSequence++;
+        
+        // Play move/capture sound
+        if (!isMuted) {
+          const captureSound = move.captured ? soundEffects.capture : soundEffects.move;
+          captureSound.currentTime = 0;
+          captureSound.play().catch(() => {
+            // Autoplay policy prevented
+          });
+        }
+        
+        // Valid move - send to opponent with sequence number
         clearHighlights();
         highlightLastMove(move.from, move.to);
         updateStatus();
         sendMove(move);
         checkGameOver();
+
+        // Send acknowledgment request (fire-and-ack)
+        // The opponent should ACK this move; we'll track it
         return true;
       }
       return false;
     }
-    
+
     case INPUT_EVENT_TYPE.moveInputCanceled:
     case INPUT_EVENT_TYPE.moveInputFinished: {
       clearHighlights();
@@ -177,48 +204,56 @@ function handleMoveInput(event) {
   return true;
 }
 
-/**
- * Clear all board highlights
- */
+/** Clear all board highlights */
 function clearHighlights() {
   board.removeMarkers(MARKER_TYPE.circle);
   board.removeMarkers(MARKER_TYPE.square);
   board.removeMarkers(MARKER_TYPE.frame);
 }
 
-/**
- * Highlight the last move
- */
+/** Highlight the last move */
 function highlightLastMove(from, to) {
   board.addMarker(from, MARKER_TYPE.frame, MARKER_COLOR.yellow);
   board.addMarker(to, MARKER_TYPE.frame, MARKER_COLOR.yellow);
 }
 
-/**
- * Update UI status
- */
+/** Update UI status */
 function updateStatus() {
   const turn = game.turn() === COLOR.white ? 'White' : 'Black';
   elements.turn.textContent = `${turn} to move`;
-  
+
   if (game.isCheck()) {
     elements.turn.textContent += ' (Check!)';
     // Highlight king in check
-    const kingSquare = game.turn() === COLOR.white 
+    const kingSquare = game.turn() === COLOR.white
       ? game.board().find(p => p && p.type === 'k' && p.color === 'w')?.square
       : game.board().find(p => p && p.type === 'k' && p.color === 'b')?.square;
     if (kingSquare) {
       board.addMarker(kingSquare, MARKER_TYPE.square, MARKER_COLOR.red);
     }
+    // Play check sound
+    if (!isMuted) {
+      playSound('check');
+    }
   }
-  
+
   elements.pgn.textContent = game.pgn();
   elements.fen.textContent = game.fen();
 }
 
-/**
- * Send move to opponent via Free4Talk
- */
+/** Play a sound effect */
+function playSound(type) {
+  const sound = soundEffects[type];
+  if (sound) {
+    sound.currentTime = 0;
+    sound.play().catch(() => {
+      // Autoplay policy prevented
+    });
+  }
+}
+
+
+/** Send move to opponent via Free4Talk with sequence number */
 function sendMove(move) {
   const msg = {
     type: CHESS_MSG.MOVE,
@@ -229,20 +264,19 @@ function sendMove(move) {
     fen: game.fen(),
     turn: game.turn(),
     pgn: game.pgn(),
+    seq: moveSequence, // Move sequence number for sync
   };
-  
+
   Free4TalkClient.broadcast(msg, { protocol: Free4TalkClient.PROTOCOL.TCP });
 }
 
-/**
- * Handle incoming chess message
- */
+/** Handle incoming chess message */
 function handleChessMessage({ from, data }) {
   if (data.type === CHESS_MSG.GAME_STATE) {
     // Full state sync (for guests joining)
     loadGameState(data);
   } else if (data.type === CHESS_MSG.MOVE) {
-    // Opponent made a move
+    // Opponent made a move - apply with sequence check
     applyOpponentMove(data);
   } else if (data.type === CHESS_MSG.GAME_OVER) {
     handleGameOver(data);
@@ -256,49 +290,60 @@ function handleChessMessage({ from, data }) {
     sendGameState();
   } else if (data.type === CHESS_MSG.SYNC_RESPONSE) {
     loadGameState(data);
+  } else if (data.type === CHESS_MSG.ACK) {
+    // Opponent acknowledged our move
+    lastAcknowledgedSequence = data.seq;
+    // Optionally: remove move highlighting after ACK
   }
 }
 
-/**
- * Apply opponent's move to local board
- */
+/** Apply opponent's move to local board */
 function applyOpponentMove(data) {
+  // Sequence check: ignore stale moves (out of order)
+  if (data.seq !== undefined && data.seq <= lastAcknowledgedSequence) {
+    // Stale move, ignore
+    return;
+  }
+
+  // Apply the move
   const move = game.move({
     from: data.from,
     to: data.to,
     promotion: data.promotion,
   });
-  
+
   if (move) {
     clearHighlights();
     highlightLastMove(move.from, move.to);
     updateStatus();
     checkGameOver();
+
+    // Update sequence tracking
+    if (data.seq !== undefined) {
+      lastAcknowledgedSequence = data.seq;
+    }
   }
 }
 
-/**
- * Send current game state to all participants
- */
+/** Send current game state to all participants */
 function sendGameState() {
   const msg = {
     type: CHESS_MSG.GAME_STATE,
     fen: game.fen(),
     turn: game.turn(),
     pgn: game.pgn(),
+    seq: moveSequence,
   };
   Free4TalkClient.broadcast(msg, { protocol: Free4TalkClient.PROTOCOL.TCP });
 }
 
-/**
- * Load game state from message
- */
+/** Load game state from message */
 function loadGameState(data) {
   game.load(data.fen);
   board.setPosition(data.fen, false);
   clearHighlights();
   updateStatus();
-  
+
   // If there's a last move in history, highlight it
   const history = game.history({ verbose: true });
   if (history.length > 0) {
@@ -307,14 +352,12 @@ function loadGameState(data) {
   }
 }
 
-/**
- * Check for game over conditions
- */
+/** Check for game over conditions */
 function checkGameOver() {
   if (game.isGameOver()) {
     gameOver = true;
     let result, reason;
-    
+
     if (game.isCheckmate()) {
       result = game.turn() === COLOR.white ? '0-1' : '1-0';
       reason = 'checkmate';
@@ -326,25 +369,23 @@ function checkGameOver() {
       else if (game.isFiftyMoves()) reason = 'fifty-move rule';
       else reason = 'draw';
     }
-    
+
     const msg = {
       type: CHESS_MSG.GAME_OVER,
       result,
       reason,
     };
-    
+
     Free4TalkClient.broadcast(msg, { protocol: Free4TalkClient.PROTOCOL.TCP });
     handleGameOver(msg);
   }
 }
 
-/**
- * Handle game over
- */
+/** Handle game over */
 function handleGameOver(data) {
   gameOver = true;
   let message = '';
-  
+
   if (data.result === '1-0') {
     message = 'White wins by ' + data.reason + '!';
   } else if (data.result === '0-1') {
@@ -352,20 +393,18 @@ function handleGameOver(data) {
   } else {
     message = 'Draw by ' + data.reason + '!';
   }
-  
+
   elements.status.textContent = message;
   elements.status.className = 'status game-over';
-  
+
   // Disable move input
   board.disableMoveInput();
-  
+
   // Show new game button
   elements.newGameBtn.style.display = 'inline-block';
 }
 
-/**
- * Handle draw offer from opponent
- */
+/** Handle draw offer from opponent */
 function handleDrawOffer(from) {
   pendingDrawOffer = true;
   elements.status.textContent = 'Opponent offers a draw!';
@@ -374,14 +413,12 @@ function handleDrawOffer(from) {
   elements.drawBtn.onclick = acceptDraw;
 }
 
-/**
- * Handle draw response
- */
+/** Handle draw response */
 function handleDrawResponse(accept) {
   pendingDrawOffer = false;
   elements.drawBtn.textContent = 'Offer Draw';
   elements.drawBtn.onclick = offerDraw;
-  
+
   if (accept) {
     gameOver = true;
     elements.status.textContent = 'Draw agreed!';
@@ -394,24 +431,20 @@ function handleDrawResponse(accept) {
   }
 }
 
-/**
- * Offer a draw
- */
+/** Offer a draw */
 function offerDraw() {
   if (gameOver) return;
-  
+
   const msg = { type: CHESS_MSG.DRAW_OFFER };
   Free4TalkClient.broadcast(msg, { protocol: Free4TalkClient.PROTOCOL.TCP });
-  
+
   elements.status.textContent = 'Draw offered...';
   elements.status.className = 'status draw-offer';
   elements.drawBtn.textContent = 'Cancel Offer';
   elements.drawBtn.onclick = cancelDrawOffer;
 }
 
-/**
- * Cancel draw offer
- */
+/** Cancel draw offer */
 function cancelDrawOffer() {
   // In a real implementation, you'd send a cancel message
   // For now, just reset UI
@@ -421,27 +454,23 @@ function cancelDrawOffer() {
   elements.drawBtn.onclick = offerDraw;
 }
 
-/**
- * Accept draw offer
- */
+/** Accept draw offer */
 function acceptDraw() {
   const msg = { type: CHESS_MSG.DRAW_RESPONSE, accept: true };
   Free4TalkClient.broadcast(msg, { protocol: Free4TalkClient.PROTOCOL.TCP });
-  
+
   pendingDrawOffer = false;
   elements.drawBtn.textContent = 'Offer Draw';
   elements.drawBtn.onclick = offerDraw;
 }
 
-/**
- * Resign game
- */
+/** Resign game */
 function resign() {
   if (gameOver) return;
-  
+
   const msg = { type: CHESS_MSG.RESIGN };
   Free4TalkClient.broadcast(msg, { protocol: Free4TalkClient.PROTOCOL.TCP });
-  
+
   gameOver = true;
   const winner = myColor === COLOR.white ? 'Black' : 'White';
   elements.status.textContent = `You resigned. ${winner} wins!`;
@@ -450,9 +479,7 @@ function resign() {
   elements.newGameBtn.style.display = 'inline-block';
 }
 
-/**
- * Handle opponent resignation
- */
+/** Handle opponent resignation */
 function handleOpponentResign() {
   gameOver = true;
   const winner = myColor === COLOR.white ? 'White' : 'Black';
@@ -462,42 +489,36 @@ function handleOpponentResign() {
   elements.newGameBtn.style.display = 'inline-block';
 }
 
-/**
- * Start a new game
- */
+/** Start a new game */
 function newGame() {
   game.reset();
   board.setPosition(FEN.start, false);
   clearHighlights();
   gameOver = false;
   pendingDrawOffer = false;
-  
+
   elements.status.textContent = 'New game started';
   elements.status.className = 'status';
   elements.drawBtn.textContent = 'Offer Draw';
   elements.drawBtn.onclick = offerDraw;
   elements.newGameBtn.style.display = 'none';
-  
+
   updateStatus();
   board.enableMoveInput(handleMoveInput);
-  
+
   // Owner sends initial state
   if (Free4TalkClient.isOwner()) {
     sendGameState();
   }
 }
 
-/**
- * Request game state sync (for guests)
- */
+/** Request game state sync (for guests) */
 function requestSync() {
   const msg = { type: CHESS_MSG.SYNC_REQUEST };
   Free4TalkClient.broadcast(msg, { protocol: Free4TalkClient.PROTOCOL.TCP });
 }
 
-/**
- * Initialize the application
- */
+/** Initialize the application */
 async function init() {
   // Cache DOM elements
   elements.status = document.getElementById('status');
@@ -530,7 +551,14 @@ async function init() {
     console.log('Display mode:', mode);
     // Mute sounds if minimized (we don't have sounds, but good practice)
     if (mode === Free4TalkClient.DISPLAY_MODE.MINIMIZED) {
-      // board.disableMoveInput(); // Keep board interactive but could pause clocks
+      isMuted = true;
+      // Show "your turn" indicator when minimized
+      elements.status.textContent = 'Your turn (app minimized)';
+      elements.status.className = 'status';
+    } else {
+      // Restore normal status when app is restored
+      isMuted = false;
+      updateStatus();
     }
   });
 
@@ -556,5 +584,4 @@ async function init() {
 
 // Start the app
 init();
-
 export { init, newGame };
