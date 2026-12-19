@@ -37,7 +37,7 @@ GAME_STATE, MOVE, GAME_OVER, DRAW_OFFER, DRAW_RESPONSE, RESIGN, SYNC_REQUEST, SY
 
 ## DOM
 - All UI in `index.html` (no separate CSS file; styles inline in `<style>`)
-- Element IDs: `status`, `turn`, `pgn`, `fen`, `drawBtn`, `resignBtn`, `newGameBtn`, `rematchBtn`, `pgnExportBtn`, `chatInput`, `sendChatBtn`, `timeControl`, `chessVariant`, `boardContainer`, `clockWhite`, `clockBlack`, `moveListDiv`, `moveListPanel`, `chatContainer`, `chatMessages`, `playerNameProfile`, `playerAvatarProfile`, `opponentNameProfile`, `opponentAvatarProfile`
+- Element IDs: `status`, `turn`, `pgn`, `fen`, `drawBtn`, `resignBtn`, `newGameBtn`, `rematchBtn`, `pgnExportBtn`, `chatInput`, `sendChatBtn`, `timeControl`, `chessVariant`, `boardContainer`, `clockWhite`, `clockBlack`, `moveListDiv`, `moveListPanel`, `chatContainer`, `chatMessages`
 - `window.navigateToMove` global exposed by `move-list.js` for onclick handlers
 
 ## Browser Support
