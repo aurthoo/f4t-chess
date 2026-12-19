@@ -40,7 +40,7 @@ async function exactlyOneAccept(){acceptCount=0;click('owner','#challengeBtn');a
 async function declineCancel(){
   click('owner','#challengeBtn');
   await wait(()=>status('guest').includes('Challenge received'),8000);
-  click('guest','#cancelChallengeBtn');
+  click('guest','#declineChallengeBtn');
   const guestLobby=await wait(()=>status('guest').includes('Lobby'),8000);
   const ownerLobby=await wait(()=>status('owner').includes('Lobby'),8000);
   return{
@@ -58,6 +58,8 @@ async function syncJoin(){await startAndAccept();const syncJoin=await wait(()=>!
 async function staleDuplicate(){await boardParity();const before=fen('guest');clickSquare('guest','e2');clickSquare('guest','e4');await sleep(300);const staleDuplicateSafe=fen('guest')===before;return{staleDuplicateSafe,pass:staleDuplicateSafe}}
 async function clockAuthority(){await startAndAccept();const clockAuthority=await wait(()=>!!wins.owner.document.querySelector('#clockWhite')&&!!wins.guest.document.querySelector('#clockWhite'),5000);const ownerClockBefore=text('owner','#clockWhite');const guestClock=text('guest','#clockWhite');return{clockAuthority,ownerClockBefore,guestClock,pass:clockAuthority}}
 async function ownerReconnect(){
+  const timeControl=wins.owner.document.querySelector('#timeControl');
+  if(timeControl){timeControl.value='3+0';timeControl.dispatchEvent(new Event('change',{bubbles:true}))}
   const prior=await boardParity();
   const priorMatchId=lastMatchId;
   const priorOwnerState=status('owner');
@@ -70,10 +72,16 @@ async function ownerReconnect(){
   const ownerState=status('owner');
   const guestState=status('guest');
   const boardParityResult=await wait(()=>fen('owner')&&fen('guest')&&fen('owner')===fen('guest'),8000);
-  const priorMatchRestored=!!priorMatchId&&ownerReconnect&&priorOwnerState.includes('Match started')&&priorGuestState.includes('Match started');
+  let matchSnapshot=null;
+  try{matchSnapshot=JSON.parse(wins.owner.sessionStorage.getItem('f4t-chess:game:v1'))}catch{}
+  const recoverableMatchSnapshot=!!matchSnapshot&&typeof matchSnapshot.matchId==='string'&&matchSnapshot.matchId.length>0&&matchSnapshot.authorityRole==='OWNER'&&typeof matchSnapshot.fen==='string'&&matchSnapshot.fen.length>0&&Array.isArray(matchSnapshot.moves)&&Number.isFinite(matchSnapshot.white)&&Number.isFinite(matchSnapshot.black)&&Number.isFinite(matchSnapshot.moveSequence)&&Number.isFinite(matchSnapshot.lastAcknowledgedSequence);
+  const recoveredMatchId=recoverableMatchSnapshot&&matchSnapshot.matchId===priorMatchId;
+  const priorMatchRestored=recoveredMatchId&&ownerReconnect&&priorOwnerState.includes('Match started')&&priorGuestState.includes('Match started');
   return{
     ownerReconnect,
     priorMatchRestored,
+    recoveredMatchId,
+    recoverableMatchSnapshot,
     priorMatchId,
     priorOwnerState,
     priorGuestState,

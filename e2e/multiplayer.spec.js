@@ -217,5 +217,7 @@ test('realtime acceptance: owner reconnect', async ({ page }) => {
   expect(data.pass).toBe(true);
   expect(data.ownerReconnect).toBe(true);
   expect(data.priorMatchRestored).toBe(true);
+  expect(data.recoveredMatchId).toBe(true);
+  expect(data.recoverableMatchSnapshot).toBe(true);
   expect(data.boardParity).toBe(true);
 });

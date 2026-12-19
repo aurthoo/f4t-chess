@@ -17,6 +17,7 @@ import {
   saveSnapshot,
   restoreSnapshot,
   reconcileAuthorityPresence,
+  isRecoverableAuthoritySnapshot,
 } from './lib/persistence.js';
 import { soundManager } from './lib/sound.js';
 import { formatTime, readTimeControlSettings } from './lib/time-controls.js';
@@ -169,6 +170,7 @@ function updateMatchUI() {
   const matchStatus = document.getElementById('match-status');
   const challengeBtn = document.getElementById('challengeBtn');
   const acceptBtn = document.getElementById('acceptChallengeBtn');
+  const declineBtn = document.getElementById('declineChallengeBtn');
   const cancelBtn = document.getElementById('cancelChallengeBtn');
   const startBtn = document.getElementById('startMatchBtn');
   if (matchStatus) {
@@ -185,6 +187,7 @@ function updateMatchUI() {
   }
   if (challengeBtn) challengeBtn.disabled = snapshot.state !== MATCH_STATES.LOBBY;
   if (acceptBtn) acceptBtn.disabled = snapshot.state !== MATCH_STATES.CHALLENGE_RECEIVED;
+  if (declineBtn) declineBtn.disabled = snapshot.state !== MATCH_STATES.CHALLENGE_RECEIVED;
   if (cancelBtn) cancelBtn.disabled = ![MATCH_STATES.CHALLENGE_SENT, MATCH_STATES.CHALLENGE_RECEIVED, MATCH_STATES.START_PENDING].includes(snapshot.state);
   if (startBtn) startBtn.disabled = snapshot.state !== MATCH_STATES.START_PENDING || matchController.localRole !== 'OWNER';
 
@@ -228,7 +231,19 @@ async function init() {
       typeof participant === 'object' &&
       participant.role === 'OWNER'
     );
-    if (matchController.state === MATCH_STATES.STARTED && !authorityPresent) {
+    const persistedMatchSnapshot = loadSnapshot(sessionStorage);
+    if (
+      matchController.state === MATCH_STATES.LOBBY &&
+      matchController.localRole === 'OWNER' &&
+      authorityPresent &&
+      isRecoverableAuthoritySnapshot(persistedMatchSnapshot) &&
+      deps.restorePersistedGame(persistedMatchSnapshot)
+    ) {
+      matchController.matchId = persistedMatchSnapshot.matchId;
+      matchController.opponentId = opponent;
+      matchController.state = MATCH_STATES.STARTED;
+      clock.resume();
+    } else if (matchController.state === MATCH_STATES.STARTED && !authorityPresent) {
       matchController.state = MATCH_STATES.PAUSED;
       clock.pause();
       deps.persistGame();
@@ -283,12 +298,16 @@ async function init() {
     matchController.acceptChallenge(matchController.matchId, participantId);
     updateMatchUI();
   };
+  document.getElementById('declineChallengeBtn').onclick = () => {
+    matchController.declineChallenge(matchController.matchId, matchController.localId);
+    updateMatchUI();
+  };
   document.getElementById('cancelChallengeBtn').onclick = () => {
     matchController.cancelChallenge();
     updateMatchUI();
   };
   document.getElementById('startMatchBtn').onclick = () => {
-    matchController.startMatch();
+    if (matchController.startMatch()) deps.persistGame();
     updateMatchUI();
   };
   elements.pgnExportBtn.onclick = deps.exportPGN;
