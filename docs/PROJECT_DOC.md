@@ -62,28 +62,28 @@ f4t-chess/
 
 ```typescript
 {
-  type: ("GAME_STATE", fen, turn, pgn);
+  type: 'GAME_STATE', fen, turn, pgn;
 } // Full state sync (Owner→Guest)
 {
-  type: ("MOVE", from, to, promotion, san);
+  type: 'MOVE', from, to, promotion, san;
 } // Move played
 {
-  type: ("GAME_OVER", result, reason);
+  type: 'GAME_OVER', result, reason;
 } // Checkmate/draw/stalemate
 {
-  type: "DRAW_OFFER";
+  type: 'DRAW_OFFER';
 } // Request draw
 {
-  type: ("DRAW_RESPONSE", accept);
+  type: 'DRAW_RESPONSE', accept;
 } // Accept/decline draw
 {
-  type: "RESIGN";
+  type: 'RESIGN';
 } // Resign game
 {
-  type: "SYNC_REQUEST";
+  type: 'SYNC_REQUEST';
 } // Guest requests state
 {
-  type: ("SYNC_RESPONSE", fen, turn, pgn);
+  type: 'SYNC_RESPONSE', fen, turn, pgn;
 } // State response
 ```
 
@@ -234,7 +234,7 @@ f4t-chess/
 - [x] App accessible at `https://aurthoo.github.io/f4t-chess`
 - [x] icon.png is exactly 48×48 PNG
 - [x] index.html loads without console errors
-- [x] Tested in Free4Talk dev mode (`?app-store-dev=true`)
+- [ ] Tested in Free4Talk dev mode (`?app-store-dev=true`)
 - [ ] 2-player game completes without bugs
 
 ### Publishing Request Email
@@ -269,6 +269,8 @@ Contact Email: [admin@hasib.dev]
 - Free4Talk External App Guide: https://github.com/daoquangphuong/app-store/blob/main/Document.md
 - Free4Talk Publishing Guide: https://github.com/daoquangphuong/app-store/blob/main/Publish.md
 - Demo App Source: https://github.com/daoquangphuong/app-store/tree/main/src/apps/demo
+- Integration Guide: https://github.com/daoquangphuong/app-store/blob/main/Integration-Protocol.md
+- Before You Start: https://github.com/daoquangphuong/app-store/blob/main/Before-You-Start.md
 
 ### Libraries
 
