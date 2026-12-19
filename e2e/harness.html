@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Free4Talk chess E2E harness</title>
+<style>
+  body { font: 14px system-ui; margin: 16px; }
+  iframe { width: 100%; height: 900px; border: 1px solid #ccc; }
+  pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<iframe id="app" src="http://localhost:6969/index.html"></iframe>
+<pre id="report">running...</pre>
+<script>
+const ORIGIN = 'http://localhost:6969';
+const STORAGE_KEY = 'f4t-chess:game:v1';
+const scenario = new URLSearchParams(location.search).get('scenario') || 'owner';
+const frame = document.getElementById('app');
+let win = frame.contentWindow;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const CONTROL_COMMANDS = new Set(['ME', 'PARTICIPANT_LIST', 'READY', 'DISPLAY_MODE']);
+
+function send(type, data) {
+  const cmd = CONTROL_COMMANDS.has(type) ? type : 'MESSAGE';
+  win.postMessage({ cmd, data: { type, ...data } }, ORIGIN);
+}
+
+function sendParticipants(participants) {
+  win.postMessage({ cmd: 'PARTICIPANT_LIST', data: participants }, ORIGIN);
+}
+
+function setupOwner(setTimeControl) {
+  if (setTimeControl) {
+    const tc = win.document.querySelector('#timeControl');
+    tc.value = '5+0';
+    tc.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  send('ME', { id: 'e2e-owner', role: 'OWNER' });
+  sendParticipants([
+    { id: 'e2e-owner', role: 'OWNER' },
+    { id: 'e2e-guest', role: 'GUEST' },
+  ]);
+  send('READY', {});
+}
+
+function setupGuest() {
+  send('ME', { id: 'e2e-guest', role: 'GUEST' });
+  sendParticipants([
+    { id: 'e2e-owner', role: 'OWNER' },
+    { id: 'e2e-guest', role: 'GUEST' },
+  ]);
+  send('READY', {});
+}
+
+function setupSpectator() {
+  send('ME', { id: 'e2e-spectator', role: 'SPECTATOR' });
+  sendParticipants([
+    { id: 'e2e-owner', role: 'OWNER' },
+    { id: 'e2e-guest', role: 'GUEST' },
+    { id: 'e2e-spectator', role: 'SPECTATOR' },
+  ]);
+  send('READY', {});
+}
+
+function squareElement(name) {
+  const board = win.document.querySelector('#board');
+  const byData = board?.querySelector(`[data-square="${name}"]`);
+  if (byData) return byData;
+  const file = name.charCodeAt(0) - 97;
+  const rank = parseInt(name[1], 10) - 1;
+  const index = file + rank * 8;
+  return board?.querySelector(`.square-${index}`) ||
+    [...(board?.querySelectorAll('.square') || [])].find(
+      (el) => el.dataset.square === name || el.getAttribute('data-square') === name
+    );
+}
+
+function clickSquare(name) {
+  const el = squareElement(name);
+  if (!el) return;
+  const opts = { bubbles: true, cancelable: true, composed: true };
+  el.dispatchEvent(new PointerEvent('pointerdown', opts));
+  el.dispatchEvent(new MouseEvent('mousedown', opts));
+  el.dispatchEvent(new PointerEvent('pointerup', opts));
+  el.dispatchEvent(new MouseEvent('mouseup', opts));
+  el.dispatchEvent(new MouseEvent('click', opts));
+}
+
+function sendMove(from, to, seq, color = 'black') {
+  send('MOVE', { type: 'MOVE', seq, from, to, color });
+}
+
+function fen() {
+  return win.document.querySelector('#fen')?.textContent?.trim() ||
+    win.document.querySelector('.fen-text')?.textContent?.trim() || '';
+}
+
+function rows() {
+  return [...win.document.querySelectorAll('#move-list .move-row')].map((el) => el.textContent.trim());
+}
+
+function clockText() {
+  return win.document.querySelector('#clockWhite')?.textContent?.trim() ||
+    win.document.querySelector('#clock')?.textContent?.trim() ||
+    '';
+}
+
+function statusText() {
+  return win.document.querySelector('#status')?.textContent?.trim() || '';
+}
+
+function snapshot() {
+  try {
+    return JSON.parse(win.sessionStorage.getItem(STORAGE_KEY) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+async function waitFor(predicate, timeout = 10000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    if (predicate()) return true;
+    await sleep(100);
+  }
+  return false;
+}
+
+function parseClock(text) {
+  const match = text.match(/(\d+):(\d{2})/);
+  return match ? parseInt(match[1], 10) * 60 + parseInt(match[2], 10) : null;
+}
+
+function reloadApp() {
+  frame.src = frame.src;
+  return sleep(1800).then(() => {
+    win = frame.contentWindow;
+  });
+}
+
+async function ownerScenario() {
+  await sleep(1200);
+  win.sessionStorage.removeItem(STORAGE_KEY);
+  await reloadApp();
+  setupOwner(true);
+  await waitFor(() => statusText().includes('Your turn'), 5000);
+
+  clickSquare('e2');
+  clickSquare('e4');
+  await sleep(250);
+  clickSquare('g1');
+  clickSquare('f3');
+  await sleep(250);
+  clickSquare('f1');
+  clickSquare('c4');
+  await sleep(400);
+  await waitFor(() => snapshot()?.moves?.length > 0, 6000);
+
+  const before = { fen: fen(), rows: rows(), clock: clockText(), snapshot: snapshot() };
+  await reloadApp();
+  setupOwner(false);
+  const restored = await waitFor(
+    () => fen() === before.fen && rows().length === before.rows.length,
+    10000
+  );
+  const after = { fen: fen(), rows: rows(), clock: clockText(), status: statusText(), snapshot: snapshot() };
+  const snap = before.snapshot;
+  const beforeWhite = parseClock(before.clock);
+  const afterWhite = parseClock(after.clock);
+  const clockOk =
+    beforeWhite !== null &&
+    afterWhite !== null &&
+    Math.abs(afterWhite - beforeWhite) <= 8;
+  const fensMatch = before.fen === after.fen;
+  const rowsMatch = before.rows.length === after.rows.length;
+  const noNewGameStatus = !after.status.includes('New game started');
+  const snapshotMovesMatch = before.snapshot?.moves?.length === after.snapshot?.moves?.length;
+
+  return {
+    scenario,
+    restored,
+    fensMatch,
+    rowsMatch,
+    clockOk,
+    noNewGameStatus,
+    snapshotMovesMatch,
+    before: { fen: before.fen, rows: before.rows, clock: before.clock, moves: before.snapshot?.moves?.length },
+    after: { fen: after.fen, rows: after.rows, clock: after.clock, status: after.status, moves: after.snapshot?.moves?.length },
+    pass: restored && fensMatch && rowsMatch && clockOk && noNewGameStatus && snapshotMovesMatch,
+  };
+}
+
+async function guestScenario() {
+  await sleep(1200);
+  win.sessionStorage.removeItem(STORAGE_KEY);
+  await reloadApp();
+  setupGuest();
+  await waitFor(() => win.document.querySelector('#board') !== null, 5000);
+
+  send('NEW_GAME', {
+    type: 'NEW_GAME',
+    variant: 'standard',
+    base: 300,
+    increment: 0,
+    white: 'e2e-owner',
+    black: 'e2e-guest',
+  });
+  await sleep(250);
+  sendMove('e2', 'e4', 1, 'white');
+  await sleep(250);
+  sendMove('g1', 'f3', 3, 'white');
+  await sleep(250);
+  sendMove('f1', 'c4', 5, 'white');
+  await sleep(250);
+  clickSquare('e7');
+  clickSquare('e5');
+  await sleep(250);
+  clickSquare('b8');
+  clickSquare('c6');
+  await sleep(400);
+  await waitFor(() => snapshot()?.moves?.length > 0, 6000);
+
+  const before = { fen: fen(), rows: rows(), clock: clockText(), snapshot: snapshot() };
+  await reloadApp();
+  setupGuest();
+  const restored = await waitFor(
+    () => fen() === before.fen && rows().length === before.rows.length,
+    10000
+  );
+  const after = { fen: fen(), rows: rows(), clock: clockText(), status: statusText(), snapshot: snapshot() };
+  const snap = before.snapshot;
+  const beforeWhite = parseClock(before.clock);
+  const afterWhite = parseClock(after.clock);
+  const clockOk =
+    beforeWhite !== null &&
+    afterWhite !== null &&
+    Math.abs(afterWhite - beforeWhite) <= 8;
+  const fensMatch = before.fen === after.fen;
+  const rowsMatch = before.rows.length === after.rows.length;
+  const noNewGameStatus = !after.status.includes('New game started');
+  const snapshotMovesMatch = before.snapshot?.moves?.length === after.snapshot?.moves?.length;
+
+  return {
+    scenario,
+    restored,
+    fensMatch,
+    rowsMatch,
+    clockOk,
+    noNewGameStatus,
+    snapshotMovesMatch,
+    before: { fen: before.fen, rows: before.rows, clock: before.clock, moves: before.snapshot?.moves?.length },
+    after: { fen: after.fen, rows: after.rows, clock: after.clock, status: after.status, moves: after.snapshot?.moves?.length },
+    pass: restored && fensMatch && rowsMatch && clockOk && noNewGameStatus && snapshotMovesMatch,
+  };
+}
+
+async function spectatorScenario() {
+  await sleep(1200);
+  win.sessionStorage.removeItem(STORAGE_KEY);
+  await reloadApp();
+  setupSpectator();
+  await waitFor(() => win.document.querySelector('#board') !== null, 5000);
+
+  send('NEW_GAME', {
+    type: 'NEW_GAME',
+    variant: 'standard',
+    base: 300,
+    increment: 0,
+    white: 'e2e-owner',
+    black: 'e2e-guest',
+  });
+  await sleep(250);
+  sendMove('e2', 'e4', 1);
+  await sleep(250);
+  sendMove('e7', 'e5', 2);
+  await sleep(400);
+
+  const beforeFen = fen();
+  const beforeClock = clockText();
+  const beforeStatus = statusText();
+  const controlsHidden = ['newGameBtn', 'rematchBtn', 'pgnExportBtn'].every((id) => {
+    const el = win.document.getElementById(id);
+    return el && el.style.display === 'none';
+  });
+  const setupDisabled = ['timeControl', 'chessVariant'].every((id) => {
+    const el = win.document.getElementById(id);
+    return el && el.disabled;
+  });
+  const drawResignDisabled = ['drawBtn', 'resignBtn'].every((id) => {
+    const el = win.document.getElementById(id);
+    return el && el.disabled;
+  });
+
+  clickSquare('e2');
+  clickSquare('e4');
+  await sleep(250);
+  const afterFen = fen();
+  const afterClock = clockText();
+  const clockStable = beforeClock === afterClock;
+  const moveBlocked = beforeFen === afterFen;
+
+  return {
+    scenario,
+    beforeFen,
+    afterFen,
+    beforeClock,
+    afterClock,
+    beforeStatus,
+    controlsHidden,
+    setupDisabled,
+    drawResignDisabled,
+    moveBlocked,
+    clockStable,
+    pass: controlsHidden && setupDisabled && drawResignDisabled && moveBlocked && clockStable,
+  };
+}
+
+async function rematchScenario() {
+  await sleep(1200);
+  win.sessionStorage.removeItem(STORAGE_KEY);
+  await reloadApp();
+  setupOwner(true);
+  await waitFor(() => statusText().includes('Your turn'), 5000);
+
+  clickSquare('f2');
+  clickSquare('f3');
+  await sleep(250);
+  clickSquare('g2');
+  clickSquare('g4');
+  await sleep(250);
+  send('GAME_OVER', {
+    type: 'GAME_OVER',
+    result: '1-0',
+    reason: 'resignation',
+  });
+  await sleep(600);
+
+  const beforeRows = rows();
+  const beforeFen = fen();
+  const status = statusText();
+  const rematchVisible = win.document.getElementById('rematchBtn')?.style.display !== 'none';
+  win.document.getElementById('rematchBtn')?.click();
+  await sleep(800);
+
+  const afterRows = rows();
+  const afterFen = fen();
+  const initialFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+  return {
+    scenario,
+    beforeRows,
+    afterRows,
+    beforeFen,
+    afterFen,
+    status,
+    rematchVisible,
+    gameOver: status.toLowerCase().includes('win') || win.document.querySelector('#status')?.className?.includes('game-over'),
+    resetToInitial: afterFen === initialFen,
+    pass:
+      beforeRows.length === 1 &&
+      afterRows.length === 0 &&
+      rematchVisible &&
+      afterFen === initialFen,
+  };
+}
+
+async function run() {
+  let result;
+  try {
+    if (scenario === 'guest') result = await guestScenario();
+    else if (scenario === 'spectator') result = await spectatorScenario();
+    else if (scenario === 'rematch') result = await rematchScenario();
+    else result = await ownerScenario();
+  } catch (error) {
+    result = { scenario, pass: false, error: String(error?.stack || error) };
+  }
+  document.getElementById('report').textContent = JSON.stringify(result, null, 2);
+}
+
+run();
+</script>
+</body>
+</html>
