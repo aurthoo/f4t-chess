@@ -19,6 +19,9 @@ export interface Elements {
   pgnExportBtn: HTMLButtonElement;
   timeControl: HTMLSelectElement;
   chessVariant: HTMLSelectElement;
+  turn: HTMLElement;
+  pgn: HTMLElement;
+  fen: HTMLElement;
   playerId?: HTMLElement;
   appVersion?: HTMLElement;
 }
@@ -71,6 +74,8 @@ export interface Snapshot {
   reason: string | null;
   moves: SnapshotMove[];
   unlimited?: boolean;
+  matchId?: string;
+  authorityRole?: string;
 }
 
 // ============================================
@@ -126,7 +131,7 @@ export interface GameStateLike {
   getClockIncrement(): number;
   setClockTime(white: number, black: number): void;
   setClockIncrement(increment: number): void;
-  setAcknowledgedSequence(seq: number): void;
+  updateAcknowledgedSequence(seq: number): void;
   makeMove(moveData: { from: string; to: string; promotion?: string }): ChessMove | null;
   applyOpponentMove(moveData: { from: string; to: string; promotion?: string }): ChessMove | null;
   replayMoves(moves: SnapshotMove[]): void;
@@ -264,7 +269,7 @@ export type SaveSnapshotFn = (
 ) => boolean;
 
 export type LoadSnapshotFn = (
-  storage: Storage
+  storage?: Storage
 ) => Snapshot | null;
 
 export type RestoreSnapshotFn = (
@@ -298,6 +303,31 @@ export interface NetworkUICallbacks {
 // ============================================
 // Full Deps Interface (all dependencies wired in app.ts)
 // ============================================
+export interface MatchControllerLike {
+  localId: string;
+  localRole: string;
+  matchId: string | null;
+  opponentId: string | null;
+  state: string;
+  setParticipants(participants: Array<{ id: string; role: string }>): void;
+  getState(): string;
+  getSnapshot(): {
+    state: string;
+    matchId: string | null;
+    opponentId: string | null;
+    settings: Record<string, unknown> | null;
+  };
+  offerChallenge(settings?: Record<string, unknown>): { matchId: string; settings: Record<string, unknown> } | null;
+  acceptChallenge(matchId: string, participantId: string): boolean;
+  declineChallenge(matchId: string, participantId?: string): boolean;
+  cancelChallenge(matchId?: string): boolean;
+  startMatch(): boolean;
+  pauseMatch(): boolean;
+  resumeMatch(): boolean;
+  finishMatch(): boolean;
+  handleEnvelope(envelope: unknown): boolean;
+}
+
 export interface Deps {
   // Core modules
   gameState: GameStateLike;
@@ -308,6 +338,7 @@ export interface Deps {
   elements: Elements;
   moveListManager: MoveListManagerLike;
   undoRedo: UndoRedoLike;
+  matchController: MatchControllerLike;
 
   // Time control
   readTimeControlSettings: (elements: Elements, customMinutes?: number) => TimeControlSettings;
@@ -326,6 +357,7 @@ export interface Deps {
 
   // Game management functions
   applyNewGameState: ApplyNewGameStateFn;
+  resetGameState: (config: NewGameData, announce?: boolean) => void;
   newGame: () => void;
   offerDraw: () => void;
   cancelDrawOffer: () => void;

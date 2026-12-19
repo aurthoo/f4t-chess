@@ -1,5 +1,5 @@
 /** Network messaging - Free4Talk protocol handling */
-import { Free4TalkClient } from '../assets/free4talk-client.js';
+import { Free4TalkClient } from './free4talk-client.js';
 import { CHESS_MSG, COLOR, resultForWinner } from './constants.js';
 import { isMatchEnvelope, validateMatchEnvelope, createMatchEnvelope, MATCH_KINDS } from './match-protocol.js';
 class NetworkManager {

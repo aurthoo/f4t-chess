@@ -12,7 +12,7 @@ globalThis.window = {
 };
 globalThis.window.parent = globalThis.window;
 
-const { Free4TalkClient } = await import('../assets/free4talk-client.js');
+const { Free4TalkClient } = await import('../dist/lib/free4talk-client.js');
 
 test('client registers hyphenated participant-list and display-mode events', () => {
   const modes = [];

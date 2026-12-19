@@ -2,7 +2,7 @@
  *
  * This module sets up all the event listeners for the Free4Talk client.
  */
-import { Free4TalkClient, ROLE, DISPLAY_MODE } from '../assets/free4talk-client.js';
+import { Free4TalkClient, ROLE, DISPLAY_MODE } from './free4talk-client.js';
 import { COLOR } from './constants.js';
 /** Set up all Free4Talk event handlers.
  *  @param deps - Dependencies containing all app modules and state
@@ -26,7 +26,7 @@ export function setupFree4TalkHandlers(deps) {
     clock.onTick(onClockTick);
     clock.onTimeLoss(onTimeLoss);
     // Set up Free4Talk event handlers
-    Free4TalkClient.on('me', ((me) => {
+    Free4TalkClient.on('me', async (me) => {
         console.log('My info:', me);
         const m = me;
         // Set color based on role: Owner = White, Guest = Black, Spectator = none.
@@ -38,7 +38,7 @@ export function setupFree4TalkHandlers(deps) {
                 : COLOR.black;
         networkManager.setMyColor(gameState.myColor);
         // Spectators view from White's orientation but never control the board.
-        boardUI.init('board', isSpectator ? COLOR.white : gameState.myColor, handleMoveInput);
+        await boardUI.init('board', isSpectator ? COLOR.white : gameState.myColor, handleMoveInput);
         updateStatus();
         boardUI.disableMoveInput();
         // Restore the last game before a NEW_GAME (if one is queued) takes over.
@@ -53,7 +53,7 @@ export function setupFree4TalkHandlers(deps) {
             pendingNewGame = null;
             applyNewGameState(pending, pending.announce === true);
         }
-    }));
+    });
     Free4TalkClient.on('participant-list', ((list) => {
         console.log('Participants:', list);
         const isSpectator = Free4TalkClient.isSpectator();

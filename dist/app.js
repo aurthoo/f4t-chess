@@ -2,7 +2,7 @@
  * Chess Game - Free4Talk External App
  * Main entry point - wires together all modules
  */
-import { Free4TalkClient } from './assets/free4talk-client.js';
+import { Free4TalkClient } from './lib/free4talk-client.js';
 import { BoardUI } from './lib/board-ui.js';
 import { Clock } from './lib/clock.js';
 import { GameState } from './lib/game-state.js';
