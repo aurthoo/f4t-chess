@@ -253,10 +253,10 @@ function updateMatchUI(): void {
   const startBtn = document.getElementById('startMatchBtn') as HTMLButtonElement | null;
   if (matchStatus) {
     const copy: Record<string, string> = {
-      [MATCH_STATES.LOBBY]: 'Lobby — offer a challenge or wait for one.',
-      [MATCH_STATES.CHALLENGE_SENT]: 'Challenge sent — waiting for an opponent.',
-      [MATCH_STATES.CHALLENGE_RECEIVED]: 'Challenge received — accept or decline.',
-      [MATCH_STATES.START_PENDING]: 'Confirmation complete — waiting for match start.',
+      [MATCH_STATES.LOBBY]: 'Lobby',
+      [MATCH_STATES.CHALLENGE_SENT]: 'Challenge sent',
+      [MATCH_STATES.CHALLENGE_RECEIVED]: 'Challenge received',
+      [MATCH_STATES.START_PENDING]: 'Waiting for start.',
       [MATCH_STATES.STARTED]: 'Match started.',
       [MATCH_STATES.PAUSED]: 'Match paused.',
       [MATCH_STATES.FINISHED]: 'Match finished.',

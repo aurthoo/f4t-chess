@@ -26,7 +26,9 @@
 
     <div class="status-bar">
       <div id="status" class="status">Connecting...</div>
-      <div id="turn" class="turn-info">Waiting...</div>
+      <!-- <div id="turn" class="turn-info">Waiting...</div> -->
+      <div id="match-status" class="status">Lobby</div>
+
       <div class="player-colors">
         <div id="player-color" class="player-color me">You: <span id="player-color-value">?</span></div>
         <div id="opponent-color" class="player-color opponent">Opponent: <span id="opponent-color-value">?</span></div>
@@ -38,7 +40,6 @@
     </div>
 
     <section id="match-lobby" aria-label="Match lobby">
-      <div id="match-status" class="status">Lobby — offer a challenge or wait for one.</div>
       <div class="controls">
         <button id="challengeBtn" class="btn btn-primary">Challenge opponent</button>
         <button id="acceptChallengeBtn" class="btn btn-success" disabled>Accept challenge</button>

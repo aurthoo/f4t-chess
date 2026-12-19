@@ -158,9 +158,9 @@ networkManager.uiCallbacks = networkUICallbacks;
 function updateMatchUI() {
   const snapshot = matchController.getSnapshot();
   if (snapshot.state === MATCH_STATES.STARTED &&
-      snapshot.matchId &&
-      matchController.localId &&
-      snapshot.opponentId) {
+    snapshot.matchId &&
+    matchController.localId &&
+    snapshot.opponentId) {
     const ownerId = matchController.localRole === 'OWNER'
       ? matchController.localId
       : snapshot.opponentId;
@@ -187,10 +187,10 @@ function updateMatchUI() {
   const startBtn = document.getElementById('startMatchBtn');
   if (matchStatus) {
     const copy = {
-      [MATCH_STATES.LOBBY]: 'Lobby — offer a challenge or wait for one.',
-      [MATCH_STATES.CHALLENGE_SENT]: 'Challenge sent — waiting for an opponent.',
-      [MATCH_STATES.CHALLENGE_RECEIVED]: 'Challenge received — accept or decline.',
-      [MATCH_STATES.START_PENDING]: 'Confirmation complete — waiting for match start.',
+      [MATCH_STATES.LOBBY]: 'Lobby',
+      [MATCH_STATES.CHALLENGE_SENT]: 'Challenge sent',
+      [MATCH_STATES.CHALLENGE_RECEIVED]: 'Challenge received',
+      [MATCH_STATES.START_PENDING]: 'Waiting for match start.',
       [MATCH_STATES.STARTED]: 'Match started.',
       [MATCH_STATES.PAUSED]: 'Match paused.',
       [MATCH_STATES.FINISHED]: 'Match finished.',
