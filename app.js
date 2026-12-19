@@ -16,6 +16,7 @@ import {
   createSnapshot,
   saveSnapshot,
   restoreSnapshot,
+  reconcileAuthorityPresence,
 } from './lib/persistence.js';
 import { soundManager } from './lib/sound.js';
 import { formatTime, readTimeControlSettings } from './lib/time-controls.js';

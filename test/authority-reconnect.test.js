@@ -36,6 +36,10 @@ test('rejects invalid or unrecoverable authority snapshots', () => {
   assert.equal(isRecoverableAuthoritySnapshot(activeSnapshot({ fen: '' })), false);
   assert.equal(isRecoverableAuthoritySnapshot(activeSnapshot({ white: -1 })), false);
   assert.equal(isRecoverableAuthoritySnapshot(activeSnapshot({ moves: null })), false);
+  assert.equal(isRecoverableAuthoritySnapshot(activeSnapshot({ matchId: '' })), false);
+  assert.equal(isRecoverableAuthoritySnapshot(activeSnapshot({ matchId: null })), false);
+  assert.equal(isRecoverableAuthoritySnapshot(activeSnapshot({ authorityRole: null })), false);
+  assert.equal(isRecoverableAuthoritySnapshot(activeSnapshot({ authorityRole: 'GUEST' })), false);
 });
 
 test('owner reconnect resumes only when an authority snapshot is recoverable', () => {
