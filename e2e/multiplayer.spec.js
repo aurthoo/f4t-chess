@@ -136,3 +136,93 @@ test('resign E2E', async ({ page }) => {
   expect(data.resetToInitial).toBe(true);
   expect(data.afterRows).toHaveLength(0);
 });
+
+test('diagnostic realtime clock trace harness', async ({ page }) => {
+  await page.goto('/test-fixtures/clock-trace-harness.html');
+  await page.waitForFunction(() => {
+    const text = document.getElementById('report')?.textContent || '';
+    try {
+      const report = JSON.parse(text);
+      return typeof report.pass === 'boolean';
+    } catch {
+      return false;
+    }
+  }, null, { timeout: 30000 });
+  const report = await page.evaluate(() => window.clockTraceReport);
+  expect(report.diagnostic).toBe(true);
+  expect(Array.isArray(report.trace)).toBe(true);
+  expect(report.trace.length).toBeGreaterThan(0);
+});
+async function realtimeAcceptance(page, scenario) {
+  await page.goto(`/e2e/harness.html?scenario=realtime-${scenario}`);
+  const report = await page.waitForFunction(() => {
+    const text = document.getElementById('report')?.textContent || '';
+    try { const r = JSON.parse(text); return r && typeof r.pass === 'boolean' ? r : null; } catch { return null; }
+  }, null, { timeout: 60000 });
+  return report.jsonValue();
+}
+
+test('realtime acceptance: broadcast challenge', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'challenge');
+  expect(data.broadcastChallenge).toBe(true);
+  expect(data.pass).toBe(true);
+});
+
+test('realtime acceptance: exactly one accept', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'exactly-one-accept');
+  expect(data.pass).toBe(true);
+  expect(data.guestReceived).toBe(true);
+  expect(data.exactlyOneAccept).toBe(true);
+});
+
+test('realtime acceptance: decline/cancel', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'decline-cancel');
+  expect(data.pass).toBe(true);
+  expect(data.guestLobby).toBe(true);
+  expect(data.ownerLobby).toBe(true);
+});
+
+test('realtime acceptance: pre-start move blocking', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'pre-start');
+  expect(data.pass).toBe(true);
+  expect(data.preStartBlocked).toBe(true);
+});
+
+test('realtime acceptance: owner guest board parity', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'board-parity');
+  expect(data.pass).toBe(true);
+  expect(data.boardParity).toBe(true);
+});
+
+test('realtime acceptance: sync join', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'sync-join');
+  expect(data.pass).toBe(true);
+  expect(data.syncJoin).toBe(true);
+});
+
+test('realtime acceptance: stale/duplicate move', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'stale-duplicate');
+  expect(data.pass).toBe(true);
+  expect(data.staleDuplicateSafe).toBe(true);
+});
+
+test('realtime acceptance: clock authority', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'clock-authority');
+  expect(data.pass).toBe(true);
+  expect(data.clockAuthority).toBe(true);
+});
+
+test('realtime acceptance: owner reconnect', async ({ page }) => {
+  const data = await realtimeAcceptance(page, 'owner-reconnect');
+  expect(data.pass).toBe(true);
+  expect(data.ownerReconnect).toBe(true);
+  expect(data.priorMatchRestored).toBe(true);
+  expect(data.recoveredMatchId).toBe(true);
+  expect(data.recoverableMatchSnapshot).toBe(true);
+  expect(data.boardParity).toBe(true);
+  expect(data.runtimeOwnerAvailable).toBe(true);
+  expect(data.runtimeGuestAvailable).toBe(true);
+  expect(data.runtimeOwnerMatchIdMatches).toBe(true);
+  expect(data.runtimeOwnerStarted).toBe(true);
+  expect(data.runtimeGuestStarted).toBe(true);
+});

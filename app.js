@@ -16,6 +16,8 @@ import {
   createSnapshot,
   saveSnapshot,
   restoreSnapshot,
+  reconcileAuthorityPresence,
+  isRecoverableAuthoritySnapshot,
 } from './lib/persistence.js';
 import { soundManager } from './lib/sound.js';
 import { formatTime, readTimeControlSettings } from './lib/time-controls.js';
@@ -26,6 +28,9 @@ import { createMoveInputHandler } from './lib/move-handler.js';
 import { setupFree4TalkHandlers } from './lib/free4talk-handler.js';
 import { restorePersistedGame } from './lib/game-restore.js';
 import { createNetworkUICallbacks, applyRemoteNewGame } from './lib/network-callbacks.js';
+import { Free4TalkClient as Free4Talk } from './assets/free4talk-client.js';
+import { MatchController, MATCH_STATES } from './lib/match-controller.js';
+import { isMatchEnvelope } from './lib/match-protocol.js';
 
 // DOM elements cache
 const elements = {};
@@ -33,11 +38,15 @@ const elements = {};
 // Core modules
 const gameState = new GameState();
 const undoRedo = new UndoRedo(gameState);
-undoRedo.onChange = () => {
-  updateSetupControls();
-};
 const boardUI = new BoardUI();
 const clock = new Clock();
+const matchController = new MatchController({
+  send: envelope => Free4Talk.broadcast(envelope, { protocol: Free4Talk.PROTOCOL.TCP }),
+});
+boardUI.setMoveInputGuard(() =>
+  matchController.getState() === MATCH_STATES.STARTED && gameState.canMove()
+);
+
 const moveListManager = new MoveListManager(
   null, // will be set after DOM ready
   null,
@@ -64,6 +73,7 @@ const deps = {
   elements,
   moveListManager,
   undoRedo,
+  matchController,
 
   // Time control
   readTimeControlSettings,
@@ -74,15 +84,21 @@ const deps = {
   saveSnapshot,
   loadSnapshot,
   restoreSnapshot,
+  reconcileAuthorityPresence,
 
   // UI functions
   cacheElements,
   updateStatus: () => updateStatus(deps), // Will be wrapped
   updatePlayerIndicators: (myColor) => updatePlayerIndicators(elements, myColor),
-  updateSetupControls: () => updateSetupControls(elements, gameState.isSpectator, clock.isArmed() && !gameState.gameOver, gameState.gameOver, undoRedo.canUndo(), undoRedo.canRedo()),
+  updateSetupControls: (...args) => updateSetupControls(
+    ...(args.length > 0
+      ? args
+      : [elements, gameState.isSpectator, clock.isArmed() && !gameState.gameOver, gameState.gameOver, undoRedo.canUndo(), undoRedo.canRedo()])
+  ),
 
   // Game management functions
   applyNewGameState: (config, announce) => applyNewGameState(deps, config, announce),
+  resetGameState: (config, announce) => deps.applyNewGameState(config, announce),
   newGame: () => newGame(deps),
   offerDraw: () => offerDraw(deps),
   cancelDrawOffer: () => cancelDrawOffer(deps),
@@ -98,13 +114,34 @@ const deps = {
   handleMoveInput: null, // Will be set after creation
 
   // Restore
-  restorePersistedGame: (snapshot) => restorePersistedGame(deps, snapshot),
+  restorePersistedGame: (snapshot) => {
+    const restored = restorePersistedGame(deps, snapshot);
+    if (restored) {
+      const history = gameState.getHistory({ verbose: true });
+      const lastMove = history.length > 0 ? history[history.length - 1] : null;
+      boardUI.projectPosition(gameState.getFEN(), lastMove
+        ? { from: lastMove.from, to: lastMove.to }
+        : null);
+    }
+    return restored;
+  },
 
   // Network callbacks
   applyRemoteNewGame: (data) => applyRemoteNewGame(deps, data),
 
   // Custom minutes for custom time control
   customMinutes: null,
+};
+
+undoRedo.onChange = () => {
+  deps.updateSetupControls(
+    elements,
+    gameState.isSpectator,
+    clock.isArmed() && !gameState.gameOver,
+    gameState.gameOver,
+    undoRedo.canUndo(),
+    undoRedo.canRedo()
+  );
 };
 
 // Create move input handler
@@ -117,6 +154,59 @@ const onTimeLoss = createTimeLossHandler(deps);
 // Create network UI callbacks
 const networkUICallbacks = createNetworkUICallbacks(deps);
 networkManager.uiCallbacks = networkUICallbacks;
+
+/** Update challenge/lobby UI and pre-start move input. */
+function updateMatchUI() {
+  const snapshot = matchController.getSnapshot();
+  if (snapshot.state === MATCH_STATES.STARTED &&
+      snapshot.matchId &&
+      matchController.localId &&
+      snapshot.opponentId) {
+    const ownerId = matchController.localRole === 'OWNER'
+      ? matchController.localId
+      : snapshot.opponentId;
+    const guestId = matchController.localRole === 'GUEST'
+      ? matchController.localId
+      : snapshot.opponentId;
+    networkManager.setMatchContext({
+      active: true,
+      matchId: snapshot.matchId,
+      participantIds: [matchController.localId, snapshot.opponentId],
+      localId: matchController.localId,
+      isOwner: matchController.localRole === 'OWNER',
+      matchState: snapshot.state,
+      assignedPlayers: { white: ownerId, black: guestId },
+    });
+  } else {
+    networkManager.setMatchContext({});
+  }
+  const matchStatus = document.getElementById('match-status');
+  const challengeBtn = document.getElementById('challengeBtn');
+  const acceptBtn = document.getElementById('acceptChallengeBtn');
+  const declineBtn = document.getElementById('declineChallengeBtn');
+  const cancelBtn = document.getElementById('cancelChallengeBtn');
+  const startBtn = document.getElementById('startMatchBtn');
+  if (matchStatus) {
+    const copy = {
+      [MATCH_STATES.LOBBY]: 'Lobby — offer a challenge or wait for one.',
+      [MATCH_STATES.CHALLENGE_SENT]: 'Challenge sent — waiting for an opponent.',
+      [MATCH_STATES.CHALLENGE_RECEIVED]: 'Challenge received — accept or decline.',
+      [MATCH_STATES.START_PENDING]: 'Confirmation complete — waiting for match start.',
+      [MATCH_STATES.STARTED]: 'Match started.',
+      [MATCH_STATES.PAUSED]: 'Match paused.',
+      [MATCH_STATES.FINISHED]: 'Match finished.',
+    };
+    matchStatus.textContent = copy[snapshot.state] ?? copy[MATCH_STATES.LOBBY];
+  }
+  if (challengeBtn) challengeBtn.disabled = snapshot.state !== MATCH_STATES.LOBBY;
+  if (acceptBtn) acceptBtn.disabled = snapshot.state !== MATCH_STATES.CHALLENGE_RECEIVED;
+  if (declineBtn) declineBtn.disabled = snapshot.state !== MATCH_STATES.CHALLENGE_RECEIVED;
+  if (cancelBtn) cancelBtn.disabled = ![MATCH_STATES.CHALLENGE_SENT, MATCH_STATES.CHALLENGE_RECEIVED, MATCH_STATES.START_PENDING].includes(snapshot.state);
+  if (startBtn) startBtn.disabled = snapshot.state !== MATCH_STATES.START_PENDING || matchController.localRole !== 'OWNER';
+
+  if (snapshot.state === MATCH_STATES.STARTED) boardUI.enableMoveInput();
+  else boardUI.disableMoveInput();
+}
 
 /** Initialize the application */
 async function init() {
@@ -140,6 +230,65 @@ async function init() {
     // version unavailable; keep placeholder
   }
 
+  updateMatchUI();
+
+  Free4Talk.on('me', me => {
+    matchController.localId = me.id;
+    matchController.localRole = me.role;
+    updateMatchUI();
+  });
+  Free4Talk.on('participant-list', participants => {
+    matchController.setParticipants(participants);
+    const authorityPresent = participants.some(participant =>
+      participant &&
+      typeof participant === 'object' &&
+      participant.role === 'OWNER'
+    );
+    const persistedMatchSnapshot = loadSnapshot(sessionStorage);
+    if (
+      matchController.state === MATCH_STATES.LOBBY &&
+      matchController.localRole === 'OWNER' &&
+      authorityPresent &&
+      isRecoverableAuthoritySnapshot(persistedMatchSnapshot) &&
+      deps.restorePersistedGame(persistedMatchSnapshot)
+    ) {
+      matchController.matchId = persistedMatchSnapshot.matchId;
+      matchController.opponentId = opponent;
+      matchController.state = MATCH_STATES.STARTED;
+      clock.resume();
+    } else if (matchController.state === MATCH_STATES.STARTED && !authorityPresent) {
+      matchController.state = MATCH_STATES.PAUSED;
+      clock.pause();
+      deps.persistGame();
+      const matchStatus = document.getElementById('match-status');
+      if (matchStatus) matchStatus.textContent = 'Match paused: host disconnected';
+    } else if (
+      matchController.state === MATCH_STATES.PAUSED &&
+      matchController.localRole === 'OWNER' &&
+      authorityPresent
+    ) {
+      const snapshot = loadSnapshot(sessionStorage);
+      const reconciliation = reconcileAuthorityPresence({
+        localRole: matchController.localRole,
+        authorityPresent,
+        snapshot,
+      });
+      if (reconciliation.resume && deps.restorePersistedGame(snapshot)) {
+        matchController.resumeMatch();
+        clock.resume();
+      } else if (reconciliation.state === 'ABANDONED') {
+        matchController.finishMatch();
+      }
+    }
+    updateMatchUI();
+  });
+  Free4Talk.on('message', message => {
+    const envelope = message?.data ?? message;
+    if (!isMatchEnvelope(envelope)) return;
+    if (matchController.handleEnvelope(envelope)) updateMatchUI();
+  });
+
+  // Set up button handlers
   // Set up button handlers
   elements.drawBtn.onclick = deps.offerDraw;
   elements.resignBtn.onclick = deps.resign;
@@ -147,6 +296,33 @@ async function init() {
   elements.redoBtn.onclick = deps.redoMove;
   elements.newGameBtn.onclick = deps.newGame;
   elements.rematchBtn.onclick = deps.newGame; // rematch = new game with same settings
+  elements.pgnExportBtn.onclick = deps.exportPGN;
+  document.getElementById('challengeBtn').onclick = () => {
+    matchController.offerChallenge({
+      timeControl: elements.timeControl?.value,
+      variant: elements.chessVariant?.value,
+    });
+    updateMatchUI();
+  };
+  document.getElementById('acceptChallengeBtn').onclick = () => {
+    const participantId = matchController.localRole === 'OWNER'
+      ? matchController.opponentId
+      : matchController.localId;
+    matchController.acceptChallenge(matchController.matchId, participantId);
+    updateMatchUI();
+  };
+  document.getElementById('declineChallengeBtn').onclick = () => {
+    matchController.declineChallenge(matchController.matchId, matchController.localId);
+    updateMatchUI();
+  };
+  document.getElementById('cancelChallengeBtn').onclick = () => {
+    matchController.cancelChallenge();
+    updateMatchUI();
+  };
+  document.getElementById('startMatchBtn').onclick = () => {
+    if (matchController.startMatch()) deps.persistGame();
+    updateMatchUI();
+  };
   elements.pgnExportBtn.onclick = deps.exportPGN;
   elements.timeControl.onchange = () => {
     const selected = elements.timeControl.value;
@@ -197,6 +373,7 @@ export {
   gameState,
   init,
   networkManager,
+  matchController,
   newGame,
   soundManager,
 };

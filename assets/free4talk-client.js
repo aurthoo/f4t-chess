@@ -80,6 +80,26 @@ const Free4TalkClient = (function () {
     return message;
   }
 
+  function participantId(participant) {
+    return participant && typeof participant === 'object' ? participant.id : participant;
+  }
+
+  function isParticipant(id) {
+    return typeof id === 'string' &&
+      Array.isArray(state.participantList) &&
+      state.participantList.some(participant => participantId(participant) === id);
+  }
+
+  function embeddedSenderMatches(data, from) {
+    if (!data || typeof data !== 'object') return true;
+    for (const field of ['senderId', 'sender']) {
+      if (Object.prototype.hasOwnProperty.call(data, field)) {
+        if (typeof data[field] !== 'string' || data[field] !== from) return false;
+      }
+    }
+    return true;
+  }
+
   /**
    * Handle incoming messages from Free4Talk
    */
@@ -111,6 +131,8 @@ const Free4TalkClient = (function () {
         break;
       }
       case COMMAND.MESSAGE: {
+        if (typeof from !== 'string' || !isParticipant(from) ||
+            !embeddedSenderMatches(data, from)) break;
         callbacks.onMessage.forEach(cb => cb({ from, data }));
         break;
       }
@@ -288,7 +310,17 @@ const Free4TalkClient = (function () {
 })();
 
 // Export for ES modules
-export { Free4TalkClient };
+const DISPLAY_MODE = {
+  NORMAL: 'NORMAL',
+  MINIMIZED: 'MINIMIZED',
+};
+const ROLE = {
+  OWNER: 'OWNER',
+  GUEST: 'GUEST',
+  SPECTATOR: 'SPECTATOR',
+};
+
+export { Free4TalkClient, DISPLAY_MODE, ROLE };
 
 // Export for CommonJS
 if (typeof module !== 'undefined' && module.exports) {

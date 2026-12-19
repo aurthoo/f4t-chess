@@ -1,66 +1,124 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>Free4Talk E2E multiplayer bridge</title>
-  </head>
-  <body>
-    <iframe id="owner" src="http://localhost:6969/index.html" title="owner"></iframe>
-    <iframe id="guest" src="http://localhost:6969/index.html" title="guest"></iframe>
-    <iframe id="spectator" src="http://localhost:6969/index.html" title="spectator"></iframe>
-
-    <script>
-      const ORIGIN = 'http://localhost:6969';
-      const ids = ['owner', 'guest', 'spectator'];
-      const participants = [
-        { id: 'e2e-owner', role: 'OWNER' },
-        { id: 'e2e-guest', role: 'GUEST' },
-        { id: 'e2e-spectator', role: 'SPECTATOR' },
-      ];
-      const wins = {};
-
-      function send(name, cmd, data) {
-        wins[name]?.postMessage({ cmd, data }, ORIGIN);
-      }
-
-      function setup() {
-        send('owner', 'ME', { id: 'e2e-owner', role: 'OWNER' });
-        send('guest', 'ME', { id: 'e2e-guest', role: 'GUEST' });
-        send('spectator', 'ME', { id: 'e2e-spectator', role: 'SPECTATOR' });
-
-        for (const id of ids) {
-          send(id, 'PARTICIPANT_LIST', participants);
-          send(id, 'READY', {});
-        }
-      }
-
-      window.addEventListener('message', (event) => {
-        const source = event.source;
-        let sourceName = null;
-        for (const id of ids) {
-          if (wins[id] === source) {
-            sourceName = id;
-            break;
-          }
-        }
-        if (!sourceName) return;
-
-        const targets =
-          sourceName === 'spectator' ? ['owner', 'guest'] : ['guest', 'spectator'];
-        for (const target of targets) {
-          wins[target]?.postMessage(event.data, ORIGIN);
-        }
-      });
-
-      window.addEventListener('load', () => {
-      // Wait for every iframe window to be ready before injecting the handshake.
-      setTimeout(() => {
-        for (const id of ids) {
-          wins[id] = document.getElementById(id).contentWindow;
-        }
-        setup();
-      }, 1000);
-    });
-    </script>
-  </body>
-</html>
+<head><meta charset="utf-8"><title>Realtime chess E2E acceptance</title>
+<style>iframe{width:32%;height:700px}#report{white-space:pre-wrap}</style></head>
+<body>
+<iframe id="owner" src="http://localhost:6969/index.html" title="owner"></iframe>
+<iframe id="guest" src="http://localhost:6969/index.html" title="guest"></iframe>
+<iframe id="spectator" src="http://localhost:6969/index.html" title="spectator"></iframe>
+<pre id="report">running...</pre>
+<script>
+const ORIGIN='http://localhost:6969';
+const names=['owner','guest','spectator'];
+const ids={owner:'e2e-owner',guest:'e2e-guest',spectator:'e2e-spectator'};
+const participants=[{id:'e2e-owner',role:'OWNER'},{id:'e2e-guest',role:'GUEST'},{id:'e2e-spectator',role:'SPECTATOR'}];
+const wins={};
+let acceptCount=0;
+let lastMatchId=null;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const wait=async(fn,t=15000)=>{const start=Date.now();while(Date.now()-start<t){if(fn())return true;await sleep(100)}return false};
+function control(name,cmd,data,from){wins[name]?.postMessage({cmd,data, ...(from ? {from:ids[from]} : {})},ORIGIN)}
+function setup(){for(const name of names){wins[name]?.postMessage({cmd:'ME',data:{id:ids[name],role:name==='owner'?'OWNER':name==='guest'?'GUEST':'SPECTATOR'}},ORIGIN);wins[name]?.postMessage({cmd:'PARTICIPANT_LIST',data:participants},ORIGIN);wins[name]?.postMessage({cmd:'READY',data:{}},ORIGIN)}}
+function sourceName(source){return names.find(name=>wins[name]===source)}
+function targetNames(value){if(Array.isArray(value))return value.map(id=>names.find(n=>ids[n]===id)).filter(Boolean);if(typeof value==='string')return value.split('|').map(id=>names.find(n=>ids[n]===id)).filter(Boolean);return names}
+window.addEventListener('message',event=>{
+  if(event.origin!==ORIGIN)return;
+  const name=sourceName(event.source);
+  if(!name)return;
+  const msg=event.data;
+  if(msg?.cmd==='MESSAGE'){if(msg.data?.type==='MATCH_ACCEPT')acceptCount++;if(msg.data?.type==='MATCH_CHALLENGE')lastMatchId=msg.data.matchId;for(const target of targetNames(msg.to))if(target!==name)wins[target]?.postMessage({cmd:'MESSAGE',from:ids[name],data:msg.data},ORIGIN)}
+});
+function text(name,selector){return wins[name]?.document.querySelector(selector)?.textContent?.trim()||''}
+function fen(name){return text(name,'#fen')||text(name,'.fen-text')}
+function status(name){return text(name,'#match-status')}
+function click(name,selector){wins[name]?.document.querySelector(selector)?.click()}
+function square(name,s){const board=wins[name]?.document.querySelector('#board');return board?.querySelector(`[data-square="${s}"]`)||[...(board?.querySelectorAll('.square')||[])].find(el=>el.dataset.square===s)}
+function clickSquare(name,s){const el=square(name,s);if(!el)return;const o={bubbles:true,cancelable:true,composed:true};el.dispatchEvent(new PointerEvent('pointerdown',o));el.dispatchEvent(new PointerEvent('pointerup',o));el.dispatchEvent(new MouseEvent('click',o))}
+async function runtimeMatchState(name){
+  try{
+    const frame=wins[name];
+    if(!frame?.eval)return null;
+    const runtime=await frame.eval(`(async()=>{
+      const [{matchController},{MATCH_STATES}] = await Promise.all([import('/app.js'),import('/lib/match-controller.js')]);
+      if(!matchController)return null;
+      return {matchId:matchController.matchId,state:matchController.state,startedState:MATCH_STATES.STARTED};
+    })()`);
+    if(!runtime || typeof runtime.state!=='string')return null;
+    return runtime;
+  }catch{return null}
+}
+async function initialize(){await wait(()=>names.every(n=>wins[n]));for(const n of names){try{wins[n].sessionStorage.removeItem('f4t-chess:game:v1')}catch{} }setup();for(let i=0;i<8;i++){await sleep(300);setup()} }
+async function challenge(){click('owner','#challengeBtn');const broadcastChallenge=await wait(()=>status('guest').includes('Challenge received')&&status('spectator')==='Lobby — offer a challenge or wait for one.',8000);const guestReceived=status('guest').includes('Challenge received');return{broadcastChallenge,guestReceived,pass:broadcastChallenge&&guestReceived}}
+async function exactlyOneAccept(){acceptCount=0;click('owner','#challengeBtn');await wait(()=>status('guest').includes('Challenge received'),8000);click('guest','#acceptChallengeBtn');const guestReceived=status('guest').includes('Start pending')||status('guest').includes('Confirmation')||status('guest').includes('accepted');const exactlyOneAccept=await wait(()=>acceptCount===1&&status('owner').includes('Confirmation complete'),8000);return{guestReceived,exactlyOneAccept,pass:guestReceived&&exactlyOneAccept&&acceptCount===1}}
+async function declineCancel(){
+  click('owner','#challengeBtn');
+  await wait(()=>status('guest').includes('Challenge received'),8000);
+  click('guest','#declineChallengeBtn');
+  const guestLobby=await wait(()=>status('guest').includes('Lobby'),8000);
+  const ownerLobby=await wait(()=>status('owner').includes('Lobby'),8000);
+  return{
+    guestLobby,
+    ownerLobby,
+    guestState:status('guest'),
+    ownerState:status('owner'),
+    pass:guestLobby&&ownerLobby,
+  };
+}
+async function startAndAccept(){click('owner','#challengeBtn');await wait(()=>status('guest').includes('Challenge received'),8000);click('guest','#acceptChallengeBtn');await wait(()=>status('owner').includes('Confirmation complete'),8000)}
+async function preStart(){await startAndAccept();const before=fen('owner');clickSquare('owner','e2');clickSquare('owner','e4');await sleep(300);const preStartBlocked=fen('owner')===before;return{preStartBlocked,pass:preStartBlocked}}
+async function boardParity(){await startAndAccept();click('owner','#startMatchBtn');await wait(()=>status('owner').includes('Match started')&&status('guest').includes('Match started'),8000);clickSquare('owner','e2');clickSquare('owner','e4');await sleep(300);const boardParity=await wait(()=>fen('owner')&&fen('guest')&&fen('owner')===fen('guest'),8000);return{boardParity,pass:boardParity}}
+async function syncJoin(){await startAndAccept();const syncJoin=await wait(()=>!!wins.spectator.document.querySelector('#board'),5000);return{syncJoin,pass:syncJoin}}
+async function staleDuplicate(){await boardParity();const before=fen('guest');clickSquare('guest','e2');clickSquare('guest','e4');await sleep(300);const staleDuplicateSafe=fen('guest')===before;return{staleDuplicateSafe,pass:staleDuplicateSafe}}
+async function clockAuthority(){await startAndAccept();const clockAuthority=await wait(()=>!!wins.owner.document.querySelector('#clockWhite')&&!!wins.guest.document.querySelector('#clockWhite'),5000);const ownerClockBefore=text('owner','#clockWhite');const guestClock=text('guest','#clockWhite');return{clockAuthority,ownerClockBefore,guestClock,pass:clockAuthority}}
+async function ownerReconnect(){
+  const timeControl=wins.owner.document.querySelector('#timeControl');
+  if(timeControl){timeControl.value='3+0';timeControl.dispatchEvent(new Event('change',{bubbles:true}))}
+  const prior=await boardParity();
+  const priorMatchId=lastMatchId;
+  const priorOwnerState=status('owner');
+  const priorGuestState=status('guest');
+  wins.owner.location.reload();
+  await wait(()=>wins.owner.document.readyState==='complete'&&!!wins.owner.document.querySelector('#board'),10000);
+  setup();
+  const ownerReconnect=await wait(()=>status('owner').includes('Match started'),10000);
+  await sleep(300);
+  const ownerState=status('owner');
+  const guestState=status('guest');
+  const boardParityResult=await wait(()=>fen('owner')&&fen('guest')&&fen('owner')===fen('guest'),8000);
+  const ownerRuntime=await runtimeMatchState('owner');
+  const guestRuntime=await runtimeMatchState('guest');
+  const runtimeOwnerAvailable=!!ownerRuntime&&typeof ownerRuntime.matchId==='string'&&ownerRuntime.matchId.length>0&&typeof ownerRuntime.state==='string';
+  const runtimeGuestAvailable=!!guestRuntime&&typeof guestRuntime.matchId==='string'&&guestRuntime.matchId.length>0&&typeof guestRuntime.state==='string';
+  const runtimeOwnerMatchIdMatches=runtimeOwnerAvailable&&ownerRuntime.matchId===priorMatchId;
+  const runtimeOwnerStarted=runtimeOwnerAvailable&&ownerRuntime.state===ownerRuntime.startedState;
+  const runtimeGuestStarted=runtimeGuestAvailable&&guestRuntime.state===guestRuntime.startedState;
+  let matchSnapshot=null;
+  try{matchSnapshot=JSON.parse(wins.owner.sessionStorage.getItem('f4t-chess:game:v1'))}catch{}
+  const recoverableMatchSnapshot=!!matchSnapshot&&typeof matchSnapshot.matchId==='string'&&matchSnapshot.matchId.length>0&&matchSnapshot.authorityRole==='OWNER'&&typeof matchSnapshot.fen==='string'&&matchSnapshot.fen.length>0&&Array.isArray(matchSnapshot.moves)&&Number.isFinite(matchSnapshot.white)&&Number.isFinite(matchSnapshot.black)&&Number.isFinite(matchSnapshot.moveSequence)&&Number.isFinite(matchSnapshot.lastAcknowledgedSequence);
+  const recoveredMatchId=recoverableMatchSnapshot&&matchSnapshot.matchId===priorMatchId;
+  const priorMatchRestored=recoveredMatchId&&ownerReconnect&&priorOwnerState.includes('Match started')&&priorGuestState.includes('Match started');
+  return{
+    ownerReconnect,
+    priorMatchRestored,
+    recoveredMatchId,
+    recoverableMatchSnapshot,
+    priorMatchId,
+    priorOwnerState,
+    priorGuestState,
+    ownerState,
+    guestState,
+    ownerRuntime,
+    guestRuntime,
+    runtimeOwnerAvailable,
+    runtimeGuestAvailable,
+    runtimeOwnerMatchIdMatches,
+    runtimeOwnerStarted,
+    runtimeGuestStarted,
+    boardParity:boardParityResult,
+    pass:prior.pass&&priorMatchRestored&&ownerReconnect&&boardParityResult&&runtimeOwnerAvailable&&runtimeGuestAvailable&&runtimeOwnerMatchIdMatches&&runtimeOwnerStarted&&runtimeGuestStarted,
+  };
+}
+async function report(result){const scenario=new URLSearchParams(location.search).get('scenario')||'challenge';const report={scenario,...result,pass:result.pass===true};document.getElementById('report').textContent=JSON.stringify(report,null,2);window.parent.postMessage({type:'E2E_REPORT',report},ORIGIN)}
+window.addEventListener('load',()=>setTimeout(()=>{for(const n of names)wins[n]=document.getElementById(n).contentWindow;run()},1200));
+async function run(){await initialize();const scenario=(new URLSearchParams(location.search).get('scenario')||'realtime-challenge').replace(/^realtime-/,'');let result={pass:false,error:'unknown scenario'};try{if(scenario==='challenge')result=await challenge();else if(scenario==='exactly-one-accept')result=await exactlyOneAccept();else if(scenario==='decline-cancel')result=await declineCancel();else if(scenario==='pre-start')result=await preStart();else if(scenario==='board-parity')result=await boardParity();else if(scenario==='sync-join')result=await syncJoin();else if(scenario==='stale-duplicate')result=await staleDuplicate();else if(scenario==='clock-authority')result=await clockAuthority();else if(scenario==='owner-reconnect')result=await ownerReconnect();}catch(error){result={pass:false,error:String(error?.stack||error)}}await report(result)}
+</script></body></html>
