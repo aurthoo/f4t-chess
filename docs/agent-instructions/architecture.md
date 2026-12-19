@@ -10,7 +10,7 @@
 - `move-list.js` — MoveListManager: render move list, navigate to move index, show/hide panel
 - `clock.js` — Clock: countdown, increment, pause/resume, tick, time loss; `formatTime`, `parseTimeControl` helpers
 - `sound.js` — SoundManager singleton: move/capture/check/game-over sounds, mute toggle
-- `assets/free4talk-client.js` — Free4TalkClient: postMessage wrapper, ME/PARTICIPANT_LIST/DISPLAY_MODE/READY/MESSAGE events, broadcast, sendMessage, createClientIframe
+- `assets/free4talk-client.js` — Free4TalkClient: postMessage wrapper, ME/PARTICIPANT_LIST/DISPLAY_MODE/READY/MESSAGE events, broadcast, sendMessage, createProfileIframe
 
 ## Roles & Colors
 - OWNER → White, GUEST → Black
@@ -37,7 +37,7 @@ GAME_STATE, MOVE, GAME_OVER, DRAW_OFFER, DRAW_RESPONSE, RESIGN, SYNC_REQUEST, SY
 
 ## DOM
 - All UI in `index.html` (no separate CSS file; styles inline in `<style>`)
-- Element IDs: `status`, `turn`, `pgn`, `fen`, `drawBtn`, `resignBtn`, `newGameBtn`, `rematchBtn`, `pgnExportBtn`, `chatInput`, `sendChatBtn`, `timeControl`, `chessVariant`, `boardContainer`, `clockWhite`, `clockBlack`, `moveListDiv`, `moveListPanel`, `chatContainer`, `chatMessages`, `playerId`
+- Element IDs: `status`, `turn`, `pgn`, `fen`, `drawBtn`, `resignBtn`, `newGameBtn`, `rematchBtn`, `pgnExportBtn`, `chatInput`, `sendChatBtn`, `timeControl`, `chessVariant`, `boardContainer`, `clockWhite`, `clockBlack`, `moveListDiv`, `moveListPanel`, `chatContainer`, `chatMessages`, `playerNameProfile`, `playerAvatarProfile`, `opponentNameProfile`, `opponentAvatarProfile`
 - `window.navigateToMove` global exposed by `move-list.js` for onclick handlers
 
 ## Browser Support

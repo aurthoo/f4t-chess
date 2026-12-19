@@ -186,13 +186,13 @@ const Free4TalkClient = (function () {
     },
 
     /**
-     * Create an iframe for displaying participant name/avatar
-     * @param {'name' | 'avatar'} type
-     * @param {string} participantId
-     * @param {object} styleOptions - CSS style options
-     * @returns {HTMLIFrameElement}
+     * Create a Free4Talk participant profile iframe.
+     * @param {string} participantId - ID received from the current app session.
+     * @param {'name'|'avatar'} type - Profile content to display.
+     * @param {Object<string, string>} [styleOptions={}] - Supported profile style parameters.
+     * @returns {HTMLIFrameElement} Configured profile iframe.
      */
-    createClientIframe(type, participantId, styleOptions = {}) {
+    createProfileIframe(participantId, type, styleOptions = {}) {
       const origin = isDev ? DEV_PARENT_ORIGIN : PARENT_ORIGIN;
       const params = new URLSearchParams({ type, id: participantId, ...styleOptions });
       const iframe = document.createElement('iframe');
@@ -201,6 +201,16 @@ const Free4TalkClient = (function () {
       iframe.style.border = 'none';
       iframe.style.background = 'transparent';
       return iframe;
+    },
+
+    /** Backward-compatible wrapper for createProfileIframe.
+     * @param {'name'|'avatar'} type
+     * @param {string} participantId
+     * @param {Object<string, string>} [styleOptions={}]
+     * @returns {HTMLIFrameElement}
+     */
+    createClientIframe(type, participantId, styleOptions = {}) {
+      return this.createProfileIframe(participantId, type, styleOptions);
     },
 
     /**

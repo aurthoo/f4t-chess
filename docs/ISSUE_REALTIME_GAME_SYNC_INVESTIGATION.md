@@ -29,6 +29,9 @@ Two additional scope gaps are confirmed:
   names/avatars only through the official profile iframe. It does not read a
   raw name from the documented protocol data and must not attempt to scrape or
   infer account data.
+- `ME` and `PARTICIPANT_LIST` only provide room-session participant IDs and
+  roles. `PARTICIPANT_LIST` includes participants who opened the app and sent
+  `READY`; it is not the complete voice-room participant list.
 
 ## Reported Screenshot
 
@@ -279,10 +282,10 @@ Choose one timeout authority and make it explicit:
 ### 5. Identity and names
 
 - Use Free4Talk participant ID only for room-session identity.
-- Resolve display names only through the official profile iframe/API mechanism.
+- Resolve display names only through the official profile iframe mechanism.
 - Store no persistent identity assumptions based on room-scoped IDs.
-- Display names only when the profile iframe or supported integration provides
-  them; do not try to scrape account pages or add separate login.
+- Display names only through the supported profile iframe; do not try to scrape
+  account pages or add separate login.
 - Include participant ID and display name (if available) in match/player
   presentation, but use ID for protocol correlation.
 
