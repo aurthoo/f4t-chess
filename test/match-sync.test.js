@@ -184,3 +184,127 @@ test('active match snapshot transport projects guest state', () => {
   assert.equal(guestState.getFEN(), ownerState.getFEN());
   assert.deepEqual(guestState.getHistory(), ['e4']);
 });
+
+test('sendMove uses a match envelope only for an active match', () => {
+  const activeState = new GameState();
+  activeState.makeMove({ from: 'e2', to: 'e4' });
+  const sent = [];
+  Free4TalkClient.broadcast = message => sent.push(message);
+  const activeNetwork = new NetworkManager(
+    activeState,
+    boardUI,
+    clock,
+    { playMoveSound() {} },
+    {}
+  );
+  activeNetwork.setMatchContext({
+    active: true,
+    matchId: 'match-1',
+    participantIds: ['owner', 'guest'],
+    localId: 'guest',
+  });
+
+  activeNetwork.sendMove({ from: 'e7', to: 'e5' });
+  assert.equal(sent.at(-1).type, 'MATCH_MOVE');
+  assert.equal(sent.at(-1).matchId, 'match-1');
+  assert.equal(sent.at(-1).senderId, 'guest');
+
+  sent.length = 0;
+  const legacyState = new GameState();
+  const legacyNetwork = new NetworkManager(
+    legacyState,
+    boardUI,
+    clock,
+    { playMoveSound() {} },
+    {}
+  );
+  legacyNetwork.sendMove({ from: 'e2', to: 'e4' });
+  assert.equal(sent.at(-1).type, 'MOVE');
+  assert.equal('matchId' in sent.at(-1), false);
+});
+
+test('guest applies active MATCH_MOVE payload and acknowledges move', () => {
+  const guestState = new GameState();
+  guestState.makeMove({ from: 'e2', to: 'e4' });
+  guestState.updateAcknowledgedSequence(1);
+  guestState.myColor = 'black';
+  const sent = [];
+  Free4TalkClient.broadcast = message => sent.push(message);
+  const guestNetwork = new NetworkManager(
+    guestState,
+    boardUI,
+    clock,
+    { playMoveSound() {} },
+    {}
+  );
+  guestNetwork.setMatchContext({
+    active: true,
+    matchId: 'match-1',
+    participantIds: ['owner', 'guest'],
+    localId: 'guest',
+    isOwner: false,
+  });
+  const ownerState = new GameState();
+  ownerState.makeMove({ from: 'e2', to: 'e4' });
+  ownerState.makeMove({ from: 'e7', to: 'e5' });
+
+  guestNetwork.handleMessage({
+    from: 'owner',
+    data: {
+      matchId: 'match-1',
+      matchVersion: 1,
+      protocolVersion: 1,
+      senderId: 'owner',
+      seq: 2,
+      type: 'MATCH_MOVE',
+      payload: {
+        from: 'e7',
+        to: 'e5',
+        fen: ownerState.getFEN(),
+        white: 300,
+        black: 300,
+      },
+    },
+  });
+
+  assert.deepEqual(guestState.getHistory(), ['e4', 'e5']);
+  assert.ok(sent.some(message => message.type === 'ACK' && message.seq === 2));
+});
+
+test('active snapshot projection sends a snapshot acknowledgement', () => {
+  const guestState = new GameState();
+  const sent = [];
+  Free4TalkClient.broadcast = message => sent.push(message);
+  const guestNetwork = new NetworkManager(
+    guestState,
+    boardUI,
+    clock,
+    { playMoveSound() {} },
+    {}
+  );
+  guestNetwork.setMatchContext({
+    active: true,
+    matchId: 'match-1',
+    participantIds: ['owner', 'guest'],
+    localId: 'guest',
+  });
+  const snapshot = guestState.createMatchSnapshot('STARTED', {
+    white: 300,
+    black: 300,
+  }, 1);
+
+  guestNetwork.handleMessage({
+    from: 'owner',
+    data: {
+      matchId: 'match-1',
+      matchVersion: 1,
+      protocolVersion: 1,
+      senderId: 'owner',
+      seq: 1,
+      type: 'STATE_SNAPSHOT',
+      payload: snapshot,
+    },
+  });
+
+  assert.ok(sent.some(message => message.type === 'ACK' && message.seq === 1));
+});
