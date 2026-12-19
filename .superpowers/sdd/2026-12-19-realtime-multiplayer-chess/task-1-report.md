@@ -44,3 +44,26 @@ No timeout candidates can be claimed from the blocked run. The harness/template 
 ## Constraints
 
 The harness uses origin/source checks for external app postMessage routing. READY is treated as app/protocol initialization, not player readiness. No permanent participant IDs are stored. Names/avatars/profile presentation were not used or changed.
+
+## Follow-up review fixes (2026-12-19)
+
+The harness was corrected after review of the initial Task 1 attempt:
+
+- Parent/child `postMessage` capture now accepts the actual harness parent source on the child WindowProxy listener; it rejects mismatched origins, mismatched child WindowProxy relationships, and sources other than the harness parent. `payload-app-received` is emitted only for that validated relationship.
+- The harness records structured `payload-event` observations for `CLOCK_STATE`, `STATE_SNAPSHOT`, `DISPLAY_MODE`, and `MOVE`, plus structured `authority-event` records for authority loss/reconnect. When no valid payload of an expected type is captured, the harness records that protocol type as `status: "unavailable"` rather than treating DOM/status text as payload evidence.
+- Normal-move evidence is now based only on captured app/bridge `MOVE` payload events. DOM position/status changes and status regexes are not used to set `normalMoveObserved` or `moveSeen`.
+
+### Follow-up attempted run and evidence boundary
+
+Attempted the focused diagnostic harness test in this worktree:
+
+- Command: `npx playwright test e2e/multiplayer.spec.js -g "diagnostic realtime clock trace harness" --reporter=line`
+- Result: `1 passed (21.5s)`.
+
+This verifies the harness/spec integration and report structure. It is not, by itself, a claim of initialized-app, normal-move, clock, or authority live evidence. The harness's own report must be interpreted from its structured `payload-event` records and unavailable markers; no live evidence was fabricated in this follow-up report. The earlier report's app initialization/module blocker remains applicable to the prior attempted run unless a later successful run demonstrates otherwise. No production Free4Talk or production-hardware capture was claimed.
+
+### Concerns
+
+- The 2026-12-19 prior report referenced a module initialization blocker for `undo-redo.js`; the follow-up focused test passed this worktree's harness integration, but this report does not use it as proof of app initialization or live protocol capture.
+- Valid app initialization, real `Clock.getTime()` snapshots, normal `MOVE` payload capture, and owner disconnect/reconnect application evidence still require an observed successful initialized-app run.
+- If live evidence is unavailable or blocked, downstream cadence, jitter, thresholds, and timeout attribution remain unknown.

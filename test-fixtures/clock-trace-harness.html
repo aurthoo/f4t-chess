@@ -46,12 +46,34 @@
     function targetName(win) {
       return names.find(name => frames[name].contentWindow === win) || null;
     }
+    function protocolType(message) {
+      return message?.data?.type || (typeof message?.data === 'string' && ['DISPLAY_MODE'].includes(message?.cmd) ? message.cmd : message?.cmd);
+    }
+    function payloadKind(message) {
+      const type = protocolType(message);
+      return ['CLOCK_STATE', 'STATE_SNAPSHOT', 'DISPLAY_MODE', 'MOVE'].includes(type) ? type : null;
+    }
+    function recordPayloadEvent(direction, name, message, extra = {}) {
+      const kind = payloadKind(message);
+      if (!kind) return;
+      record('payload-event', {
+        kind,
+        status: 'observed',
+        direction,
+        endpoint: name,
+        payload: message?.data,
+        protocolType: kind,
+        ...extra,
+      });
+    }
     function send(name, cmd, data, extra = {}) {
       const win = frames[name]?.contentWindow;
       if (!win) return;
       const sentAt = now();
-      win.postMessage({ cmd, data, ...extra }, ORIGIN);
+      const message = { cmd, data, ...extra };
+      win.postMessage(message, ORIGIN);
       record('payload-send', { to: name, cmd, payload: data, sentAt });
+      recordPayloadEvent('harness-to-app', name, message, { sentAt });
     }
     function routeAppMessage(sourceName, message) {
       const targets = sourceName === 'owner' ? ['guest'] : ['owner'];
@@ -60,6 +82,7 @@
         const sentAt = now();
         frames[target].contentWindow.postMessage(message, ORIGIN);
         record('payload-send', { to: target, cmd: message?.cmd || null, payload: message?.data, sentAt });
+        recordPayloadEvent('app-to-app-relay', target, message, { sentAt, from: sourceName });
       }
     }
 
@@ -67,6 +90,7 @@
       const sourceName = targetName(event.source);
       if (!sourceName || event.origin !== ORIGIN) return;
       record('payload-received', { from: sourceName, cmd: event.data?.cmd || null, payload: event.data?.data });
+      recordPayloadEvent('app-to-harness', sourceName, event.data);
       if (ownerForwarding) routeAppMessage(sourceName, event.data);
     });
 
@@ -111,8 +135,22 @@
     function setupFrameReceiveCapture(name) {
       const win = frames[name].contentWindow;
       win.addEventListener('message', event => {
-        if (event.origin !== ORIGIN || event.source !== window) return;
-        record('payload-app-received', { at: name, cmd: event.data?.cmd || null, receivedAt: now() });
+        const validParentChildRelationship =
+          event.origin === ORIGIN &&
+          event.source === window &&
+          frames[name].contentWindow === win;
+        if (!validParentChildRelationship) return;
+        record('payload-app-received', {
+          at: name,
+          parent: 'harness',
+          child: name,
+          relationshipValid: true,
+          cmd: event.data?.cmd || null,
+          protocolType: protocolType(event.data),
+          payload: event.data?.data,
+          receivedAt: now(),
+        });
+        recordPayloadEvent('harness-to-app', name, event.data, { receivedAt: now(), relationshipValid: true });
       });
     }
 
@@ -153,16 +191,25 @@
       await wait(100);
       clickSquare(frames.owner, 'e4');
       await waitFor(() => snapshot('owner')?.fen !== snapshot('guest')?.fen || snapshot('owner')?.fen.includes(' b '), 5000);
-      recordSnapshot('MOVE');
-      moveSeen = trace.some(entry => entry.event === 'payload-received' && entry.payload?.type === 'MOVE') ||
-        snapshot('owner')?.fen !== snapshot('guest')?.fen ||
-        snapshot('owner')?.fen.includes(' b ');
+      recordSnapshot('MOVE-attempt');
+      moveSeen = trace.some(entry =>
+        (entry.event === 'payload-received' || entry.event === 'payload-app-received' || entry.event === 'payload-send') &&
+        (entry.payload?.type === 'MOVE' || entry.protocolType === 'MOVE')
+      );
+      if (!moveSeen) {
+        record('normal-move-unavailable', {
+          reason: 'No real app MOVE payload or app move event was captured',
+          domStatusInferredMove: false,
+        });
+      }
 
+      record('authority-event', { kind: 'authority-loss', authority: 'owner', forwarding: false, status: 'observed' });
       record('authority-loss', { authority: 'owner', forwarding: false });
       authorityLost = true;
       ownerForwarding = false;
       recordSnapshot('authority-loss');
       await wait(1200);
+      record('authority-event', { kind: 'authority-reconnect', authority: 'owner', forwarding: true, status: 'observed' });
       record('authority-reconnect', { authority: 'owner', forwarding: true });
       ownerForwarding = true;
       authorityLost = false;
@@ -184,6 +231,20 @@
         if (tickEvents.length >= 12) clearInterval(tickTimer);
       }, 250);
       await wait(3200);
+
+      for (const kind of ['CLOCK_STATE', 'STATE_SNAPSHOT', 'DISPLAY_MODE', 'MOVE']) {
+        if (!trace.some(entry => entry.event === 'payload-event' && entry.kind === kind)) {
+          record('payload-event', {
+            kind,
+            status: 'unavailable',
+            direction: null,
+            endpoint: null,
+            payload: null,
+            protocolType: kind,
+            reason: 'No valid app payload for this protocol type was captured',
+          });
+        }
+      }
 
       const candidates = [];
       for (const sample of tickEvents) {
