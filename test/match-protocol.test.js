@@ -47,3 +47,45 @@ test('nextMatchSequence increments numeric sequences', () => {
   assert.equal(nextMatchSequence(0), 1);
   assert.equal(nextMatchSequence(41), 42);
 });
+
+test('requires match and protocol versions', () => {
+  const envelope = createMatchEnvelope('alice', 'match-1', 1, 'MOVE', { from: 'e2', to: 'e4' });
+  delete envelope.matchVersion;
+  assert.equal(validateMatchEnvelope(envelope, envelopeContext()).reason, 'protocol version mismatch');
+
+  const withoutProtocolVersion = createMatchEnvelope('alice', 'match-1', 1, 'MOVE', { from: 'e2', to: 'e4' });
+  delete withoutProtocolVersion.protocolVersion;
+  assert.equal(validateMatchEnvelope(withoutProtocolVersion, envelopeContext()).reason, 'protocol version mismatch');
+});
+
+test('requires a sender id even without sender context', () => {
+  const envelope = createMatchEnvelope('alice', 'match-1', 1, 'MOVE', { from: 'e2', to: 'e4' });
+  delete envelope.senderId;
+  assert.equal(validateMatchEnvelope(envelope, {}).reason, 'malformed sender');
+});
+
+test('rejects replay sequences at or below the last sequence', () => {
+  const envelope = createMatchEnvelope('alice', 'match-1', 3, 'MOVE', { from: 'e2', to: 'e4' });
+  assert.equal(validateMatchEnvelope(envelope, envelopeContext({ lastSequence: 3 })).reason, 'stale sequence');
+});
+
+test('accepts replay only with an explicit replay policy', () => {
+  const envelope = createMatchEnvelope('alice', 'match-1', 3, 'MOVE', { from: 'e2', to: 'e4' });
+  assert.equal(validateMatchEnvelope(
+    envelope,
+    envelopeContext({ lastSequence: 3, seenSequences: [3], sequencePolicy: 'allow-replay' }),
+  ).valid, true);
+});
+
+test('accepts only object prototypes and null prototypes', () => {
+  const envelope = createMatchEnvelope('alice', 'match-1', 1, 'MOVE', { from: 'e2', to: 'e4' });
+  const nullPrototypeEnvelope = Object.assign(Object.create(null), envelope);
+  assert.equal(validateMatchEnvelope(nullPrototypeEnvelope, envelopeContext()).valid, true);
+
+  assert.equal(validateMatchEnvelope(new Date(), envelopeContext()).valid, false);
+  assert.equal(validateMatchEnvelope(new Map(), envelopeContext()).valid, false);
+
+  const custom = Object.create({ custom: true });
+  Object.assign(custom, envelope);
+  assert.equal(validateMatchEnvelope(custom, envelopeContext()).valid, false);
+});
