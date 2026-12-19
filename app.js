@@ -323,7 +323,7 @@ function readTimeControlSettings() {
   }
   const parsed = parseTimeControl(selected);
   if (parsed) return { ...parsed, label: selected };
-  return { base: 5 * 60, increment: 0, label: '1+0' };
+  return { base: 99999 * 60, increment: 0, label: '1+0' };
 }
 
 /** Build the settings needed by the persistence snapshot. */
