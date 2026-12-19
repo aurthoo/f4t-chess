@@ -1,42 +1,125 @@
 import { test, expect } from '@playwright/test';
 
-test('two-client realtime sync, game over, rematch, spectator', async ({ page }) => {
-  await page.goto('/e2e/multiplayer.html');
-  await page.waitForTimeout(800);
+test('persistence E2E: owner', async ({ page }) => {
+  await page.goto('/e2e/harness.html?scenario=owner');
+  const report = await page.waitForFunction(() => {
+    const text = document.getElementById('report')?.textContent || '';
+    try { const r = JSON.parse(text); return r && typeof r.pass === 'boolean' ? r : null; } catch { return null; }
+  }, null, { timeout: 30000 });
+  const data = await report.jsonValue();
+  expect(data.pass).toBe(true);
+  expect(data.restored).toBe(true);
+  expect(data.fensMatch).toBe(true);
+  expect(data.rowsMatch).toBe(true);
+  expect(data.clockOk).toBe(true);
+  expect(data.noNewGameStatus).toBe(true);
+  expect(data.snapshotMovesMatch).toBe(true);
+});
 
-  const owner = page.frameLocator('#owner');
-  const guest = page.frameLocator('#guest');
-  const spectator = page.frameLocator('#spectator');
+test('persistence E2E: guest', async ({ page }) => {
+  await page.goto('/e2e/harness.html?scenario=guest');
+  const report = await page.waitForFunction(() => {
+    const text = document.getElementById('report')?.textContent || '';
+    try { const r = JSON.parse(text); return r && typeof r.pass === 'boolean' ? r : null; } catch { return null; }
+  }, null, { timeout: 30000 });
+  const data = await report.jsonValue();
+  expect(data.pass).toBe(true);
+  expect(data.fensMatch).toBe(true);
+  expect(data.rowsMatch).toBe(true);
+  expect(data.clockOk).toBe(true);
+  expect(data.noNewGameStatus).toBe(true);
+  expect(data.snapshotMovesMatch).toBe(true);
+});
 
-  // Both apps past the connecting phase; proceed to play.
-  // (Guest status may read "New game started" until turn propagation completes.)
-  // Owner plays e4; guest must see it immediately.
-  await owner.locator('rect[data-square="e2"]').click();
-  await owner.locator('rect[data-square="e4"]').click();
-  await expect(guest.locator('#fen')).toHaveText(/pppp1ppp/, { timeout: 5000 });
-  await expect(guest.locator('#move-list .move-row').first()).toContainText('e4');
+test('persistence E2E: spectator', async ({ page }) => {
+  await page.goto('/e2e/harness.html?scenario=spectator');
+  const report = await page.waitForFunction(() => {
+    const text = document.getElementById('report')?.textContent || '';
+    try { const r = JSON.parse(text); return r && typeof r.pass === 'boolean' ? r : null; } catch { return null; }
+  }, null, { timeout: 30000 });
+  const data = await report.jsonValue();
+  expect(data.pass).toBe(true);
+  expect(data.restored).toBe(true);
+  expect(data.fensMatch).toBe(true);
+  expect(data.rowsMatch).toBe(true);
+  expect(data.clockOk).toBe(true);
+  expect(data.noNewGameStatus).toBe(true);
+  expect(data.snapshotMovesMatch).toBe(true);
+});
 
-  // Guest plays e5; owner must see it immediately.
-  await guest.locator('rect[data-square="e7"]').click();
-  await guest.locator('rect[data-square="e5"]').click();
-  await expect(owner.locator('#fen')).toHaveText(/ppp1ppp/, { timeout: 5000 });
-  await expect(owner.locator('#move-list .move-row').first()).toContainText('e5');
+test('persistence E2E: rematch', async ({ page }) => {
+  await page.goto('/e2e/harness.html?scenario=rematch');
+  const report = await page.waitForFunction(() => {
+    const text = document.getElementById('report')?.textContent || '';
+    try { const r = JSON.parse(text); return r && typeof r.pass === 'boolean' ? r : null; } catch { return null; }
+  }, null, { timeout: 30000 });
+  const data = await report.jsonValue();
+  expect(data.pass).toBe(true);
+  expect(data.beforeRows).toHaveLength(1);
+  expect(data.afterRows).toHaveLength(0);
+  expect(data.rematchVisible).toBe(true);
+  expect(data.resetToInitial).toBe(true);
+});
 
-  // Owner resigns; guest sees the result and rematches.
-  await owner.locator('#resignBtn').click();
-  await expect(guest.locator('#status')).toContainText(/resign/i, { timeout: 5000 });
-  await expect(guest.locator('#rematchBtn')).toBeVisible();
+test('variant E2E: chess960', async ({ page }) => {
+  await page.goto('/e2e/harness.html?scenario=variant&variant=chess960');
+  const report = await page.waitForFunction(() => {
+    const text = document.getElementById('report')?.textContent || '';
+    try { const r = JSON.parse(text); return r && typeof r.pass === 'boolean' ? r : null; } catch { return null; }
+  }, null, { timeout: 30000 });
+  const data = await report.jsonValue();
+  expect(data.pass).toBe(true);
+  expect(data.variant).toBe('chess960');
+  expect(data.fenChanged).toBe(true);
+  expect(data.rowsAfter.length).toBeGreaterThan(0);
+});
 
-  await guest.locator('#rematchBtn').click();
-  await expect(owner.locator('#fen')).toHaveText(/rnbqkbnr\/pppppppp/, { timeout: 5000 });
-  await expect(owner.locator('#move-list .move-row')).toHaveCount(0, { timeout: 5000 });
+test('variant E2E: kingofthehill', async ({ page }) => {
+  await page.goto('/e2e/harness.html?scenario=variant&variant=kingofthehill');
+  const report = await page.waitForFunction(() => {
+    const text = document.getElementById('report')?.textContent || '';
+    try { const r = JSON.parse(text); return r && typeof r.pass === 'boolean' ? r : null; } catch { return null; }
+  }, null, { timeout: 30000 });
+  const data = await report.jsonValue();
+  expect(data.pass).toBe(true);
+  expect(data.variant).toBe('kingofthehill');
+});
 
-  // Spectator cannot act but sees the new game.
-  await expect(spectator.locator('#resignBtn')).toBeHidden();
-  await expect(spectator.locator('#move-list .move-row')).toHaveCount(0);
+test('variant E2E: threecheck', async ({ page }) => {
+  await page.goto('/e2e/harness.html?scenario=variant&variant=threecheck');
+  const report = await page.waitForFunction(() => {
+    const text = document.getElementById('report')?.textContent || '';
+    try { const r = JSON.parse(text); return r && typeof r.pass === 'boolean' ? r : null; } catch { return null; }
+  }, null, { timeout: 30000 });
+  const data = await report.jsonValue();
+  expect(data.pass).toBe(true);
+  expect(data.variant).toBe('threecheck');
+});
 
-  await owner.locator('rect[data-square="e2"]').click();
-  await owner.locator('rect[data-square="e4"]').click();
-  await expect(spectator.locator('#fen')).toHaveText(/pppp1ppp/, { timeout: 5000 });
-  await expect(spectator.locator('#move-list .move-row').first()).toContainText('e4');
+test('draw E2E', async ({ page }) => {
+  await page.goto('/e2e/harness.html?scenario=draw');
+  const report = await page.waitForFunction(() => {
+    const text = document.getElementById('report')?.textContent || '';
+    try { const r = JSON.parse(text); return r && typeof r.pass === 'boolean' ? r : null; } catch { return null; }
+  }, null, { timeout: 30000 });
+  const data = await report.jsonValue();
+  expect(data.pass).toBe(true);
+  expect(data.status.toLowerCase()).toContain('draw');
+  expect(data.rematchVisible).toBe(true);
+  expect(data.resetToInitial).toBe(true);
+  expect(data.afterRows).toHaveLength(0);
+});
+
+test('resign E2E', async ({ page }) => {
+  await page.goto('/e2e/harness.html?scenario=resign');
+  const report = await page.waitForFunction(() => {
+    const text = document.getElementById('report')?.textContent || '';
+    try { const r = JSON.parse(text); return r && typeof r.pass === 'boolean' ? r : null; } catch { return null; }
+  }, null, { timeout: 30000 });
+  const data = await report.jsonValue();
+  expect(data.pass).toBe(true);
+  expect(data.status.toLowerCase()).toContain('resign');
+  expect(data.rematchVisible).toBe(true);
+  expect(data.resetToInitial).toBe(true);
+  expect(data.afterRows).toHaveLength(0);
 });
