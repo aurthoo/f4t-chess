@@ -857,6 +857,6 @@ function navigateToMove(moveIndex) {
 
 
 /** Send a chat message */function sendChat() {  const message = elements.chatInput.value.trim();  if (!message) return;  // Send via Free4Talk MESSAGE protocol  Free4TalkClient.sendMessage(null, { type: "CHAT", text: message });  elements.chatInput.value = "";  elements.chatInput.disabled = true;  setTimeout(() => { elements.chatInput.disabled = false; }, 100);}
-/** Start the app *//** Start the app */
+/** Start the app */
 init();
 export { init, newGame };
