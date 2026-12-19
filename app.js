@@ -42,6 +42,7 @@ const elements = {
   playerId: null,
   playerColor: null,
   opponentColor: null,
+  appVersion: null,
 };
 
 // Core modules
@@ -95,6 +96,7 @@ function cacheElements() {
   elements.playerId = document.getElementById('player-id');
   elements.playerColor = document.getElementById('player-color-value');
   elements.opponentColor = document.getElementById('opponent-color-value');
+  elements.appVersion = document.getElementById('app-version');
 
   // Initialize move list manager with DOM elements
   moveListManager.moveListDiv = elements.moveListDiv;
@@ -753,6 +755,19 @@ function onVariantChange() {
 async function init() {
   // Cache DOM elements
   cacheElements();
+
+  // Show app version from package.json
+  try {
+    const res = await fetch('./package.json');
+    if (res.ok) {
+      const pkg = await res.json();
+      if (elements.appVersion && pkg.version) {
+        elements.appVersion.textContent = `v${pkg.version}`;
+      }
+    }
+  } catch {
+    // version unavailable; keep placeholder
+  }
 
   // Restore the last game before the room/role handlers can start a new one.
   persistedSnapshot = loadSnapshot(sessionStorage);
