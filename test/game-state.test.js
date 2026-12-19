@@ -54,3 +54,31 @@ test('checkmate awards the opponent', () => {
     reason: 'checkmate',
   });
 });
+
+test('king of the hill ends when a king reaches the last rank', () => {
+  const gameState = new GameState();
+  gameState.initializeVariant('kingofthehill');
+  gameState.loadFEN('8/4K3/8/8/8/8/8/7k w - - 0 1');
+
+  gameState.makeMove({ from: 'e7', to: 'e8' });
+
+  assert.deepEqual(gameState.getGameOverDetails(), {
+    result: '1-0',
+    reason: 'king of the hill',
+  });
+});
+
+test('three-check ends when a player has been checked three times', () => {
+  const gameState = new GameState();
+  gameState.initializeVariant('threecheck');
+  gameState.loadFEN('4k3/8/8/8/8/8/4Q3/K7 w - - 0 1');
+  gameState.checkCounts = { white: 0, black: 2 };
+
+  // White queen e2-b5+ checks the black king for the third time.
+  gameState.makeMove({ from: 'e2', to: 'b5' });
+
+  assert.deepEqual(gameState.getGameOverDetails(), {
+    result: '1-0',
+    reason: 'three-check',
+  });
+});

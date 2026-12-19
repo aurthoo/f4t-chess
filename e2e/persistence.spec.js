@@ -41,3 +41,65 @@ for (const scenario of scenarios) {
     }
   });
 }
+
+for (const variant of ['chess960', 'kingofthehill', 'threecheck']) {
+  test(`${variant} variant E2E`, async ({ page }) => {
+    await page.goto(`/e2e/harness.html?scenario=variant&variant=${variant}`);
+    const report = await page.waitForFunction(() => {
+      const text = document.getElementById('report')?.textContent || '';
+      try {
+        const result = JSON.parse(text);
+        return result && typeof result.pass === 'boolean' ? result : null;
+      } catch {
+        return null;
+      }
+    }, null, { timeout: 30000 });
+    const data = await report.jsonValue();
+    expect(data.pass).toBe(true);
+    expect(data.variant).toBe(variant);
+    expect(data.fenBefore).toBe(
+      'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    );
+    expect(data.rowsBefore).toHaveLength(0);
+    expect(data.fenChanged).toBe(true);
+    expect(data.rowsAfter.length).toBeGreaterThan(0);
+  });
+}
+
+test('draw E2E', async ({ page }) => {
+  await page.goto('/e2e/harness.html?scenario=draw');
+  const report = await page.waitForFunction(() => {
+    const text = document.getElementById('report')?.textContent || '';
+    try {
+      const result = JSON.parse(text);
+      return result && typeof result.pass === 'boolean' ? result : null;
+    } catch {
+      return null;
+    }
+  }, null, { timeout: 30000 });
+  const data = await report.jsonValue();
+  expect(data.pass).toBe(true);
+  expect(data.status.toLowerCase()).toContain('draw');
+  expect(data.rematchVisible).toBe(true);
+  expect(data.resetToInitial).toBe(true);
+  expect(data.afterRows).toHaveLength(0);
+});
+
+test('resign E2E', async ({ page }) => {
+  await page.goto('/e2e/harness.html?scenario=resign');
+  const report = await page.waitForFunction(() => {
+    const text = document.getElementById('report')?.textContent || '';
+    try {
+      const result = JSON.parse(text);
+      return result && typeof result.pass === 'boolean' ? result : null;
+    } catch {
+      return null;
+    }
+  }, null, { timeout: 30000 });
+  const data = await report.jsonValue();
+  expect(data.pass).toBe(true);
+  expect(data.status.toLowerCase()).toContain('resign');
+  expect(data.rematchVisible).toBe(true);
+  expect(data.resetToInitial).toBe(true);
+  expect(data.afterRows).toHaveLength(0);
+});

@@ -366,12 +366,119 @@ async function rematchScenario() {
   };
 }
 
+async function variantScenario() {
+  const variant = new URLSearchParams(location.search).get('variant') || 'standard';
+  await sleep(1200);
+  win.sessionStorage.removeItem(STORAGE_KEY);
+  await reloadApp();
+  const variantSelect = win.document.getElementById('chessVariant');
+  variantSelect.value = variant;
+  variantSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  setupOwner(true);
+  await waitFor(() => statusText().includes('Your turn'), 5000);
+
+  const fenBefore = fen();
+  const rowsBefore = rows();
+
+  clickSquare('e2');
+  clickSquare('e4');
+  await sleep(500);
+
+  const fenAfter = fen();
+  const rowsAfter = rows();
+  const initialFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const fenChanged = fenAfter !== initialFen;
+
+  return {
+    scenario,
+    variant,
+    fenBefore,
+    rowsBefore,
+    fenAfter,
+    rowsAfter,
+    fenChanged,
+    pass: fenChanged && rowsAfter.length > 0,
+  };
+}
+
+async function drawScenario() {
+  await sleep(1200);
+  win.sessionStorage.removeItem(STORAGE_KEY);
+  await reloadApp();
+  setupOwner(true);
+  await waitFor(() => statusText().includes('Your turn'), 5000);
+
+  clickSquare('e2');
+  clickSquare('e4');
+  await sleep(300);
+  win.document.getElementById('drawBtn')?.click();
+  send('DRAW_RESPONSE', { type: 'DRAW_RESPONSE', accept: true });
+  await sleep(600);
+
+  const status = statusText();
+  const rematchVisible = win.document.getElementById('rematchBtn')?.style.display !== 'none';
+  win.document.getElementById('rematchBtn')?.click();
+  await sleep(800);
+
+  const afterFen = fen();
+  const afterRows = rows();
+  const initialFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const resetToInitial = afterFen === initialFen;
+
+  return {
+    scenario,
+    status,
+    rematchVisible,
+    afterFen,
+    afterRows,
+    resetToInitial,
+    pass: status.toLowerCase().includes('draw') && rematchVisible && resetToInitial && afterRows.length === 0,
+  };
+}
+
+async function resignScenario() {
+  await sleep(1200);
+  win.sessionStorage.removeItem(STORAGE_KEY);
+  await reloadApp();
+  setupOwner(true);
+  await waitFor(() => statusText().includes('Your turn'), 5000);
+
+  clickSquare('e2');
+  clickSquare('e4');
+  await sleep(300);
+  send('RESIGN', { type: 'RESIGN' });
+  await sleep(600);
+
+  const status = statusText();
+  const rematchVisible = win.document.getElementById('rematchBtn')?.style.display !== 'none';
+  win.document.getElementById('rematchBtn')?.click();
+  await sleep(800);
+
+  const afterFen = fen();
+  const afterRows = rows();
+  const initialFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const resetToInitial = afterFen === initialFen;
+
+  return {
+    scenario,
+    status,
+    rematchVisible,
+    afterFen,
+    afterRows,
+    resetToInitial,
+    pass: status.toLowerCase().includes('resign') && rematchVisible && resetToInitial && afterRows.length === 0,
+  };
+}
+
 async function run() {
   let result;
   try {
     if (scenario === 'guest') result = await guestScenario();
     else if (scenario === 'spectator') result = await spectatorScenario();
     else if (scenario === 'rematch') result = await rematchScenario();
+    else if (scenario === 'variant') result = await variantScenario();
+    else if (scenario === 'draw') result = await drawScenario();
+    else if (scenario === 'resign') result = await resignScenario();
     else result = await ownerScenario();
   } catch (error) {
     result = { scenario, pass: false, error: String(error?.stack || error) };
