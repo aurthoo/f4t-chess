@@ -40,12 +40,49 @@ test('projectPosition waits for position update before clearing and reapplies ma
   };
 
   const projection = boardUI.projectPosition('canonical-fen', { from: 'e2', to: 'e4' });
+  await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(calls, [['position', 'canonical-fen', false]]);
   resolvePosition();
   await projection;
 
   assert.deepEqual(calls, [
     ['position', 'canonical-fen', false],
+    ['clear'],
+    ['marker', 'frame', 'e2'],
+    ['marker', 'frame', 'e4'],
+  ]);
+});
+
+test('concurrent projections are serialized and latest-wins', async () => {
+  const BoardUI = await loadBoardUI();
+  const boardUI = new BoardUI();
+  boardUI.markerType = { frame: 'frame', circleDanger: 'circleDanger' };
+  const calls = [];
+  const resolvers = new Map();
+  boardUI.board = {
+    setPosition(fen) {
+      calls.push(['position', fen]);
+      return new Promise(resolve => resolvers.set(fen, resolve));
+    },
+    removeMarkers: () => calls.push(['clear']),
+    addMarker: (type, square) => calls.push(['marker', type, square]),
+  };
+
+  const oldest = boardUI.projectPosition('old-fen', { from: 'a2', to: 'a4' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls, [['position', 'old-fen']]);
+  const latest = boardUI.projectPosition('latest-fen', { from: 'e2', to: 'e4' });
+
+  resolvers.get('old-fen')();
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.deepEqual(calls, [['position', 'old-fen'], ['position', 'latest-fen']]);
+  resolvers.get('latest-fen')();
+  await Promise.all([oldest, latest]);
+
+  assert.deepEqual(calls, [
+    ['position', 'old-fen'],
+    ['position', 'latest-fen'],
     ['clear'],
     ['marker', 'frame', 'e2'],
     ['marker', 'frame', 'e4'],
@@ -177,5 +214,41 @@ test('GAME_STATE rolls back canonical mismatch to the pre-sync snapshot', async 
 
   network.handleGameState({ fen: 'incoming-fen', seq: 1 });
   assert.deepEqual(loads, ['incoming-fen', 'rollback-fen']);
+  assert.equal(currentFen, 'rollback-fen');
+});
+
+test('GAME_STATE mismatch restores the pre-sync variant before rollback', async () => {
+  globalThis.window = {
+    location: { href: 'https://example.com/' },
+    addEventListener: () => {},
+    parent: { postMessage: () => {} },
+  };
+  const { NetworkManager } = await import('../lib/network.js');
+  const events = [];
+  let currentFen = 'rollback-fen';
+  const gameState = {
+    chessVariant: 'standard',
+    getAcknowledgedSequence: () => 0,
+    getFEN: () => currentFen,
+    initializeVariant(variant) {
+      events.push(['variant', variant]);
+      this.chessVariant = variant;
+    },
+    loadFEN(fen) {
+      events.push(['fen', fen]);
+      currentFen = fen === 'incoming-fen' ? 'canonicalized-differently' : fen;
+    },
+  };
+  const network = new NetworkManager(gameState, {}, { isArmed: () => false }, {}, {});
+
+  network.handleGameState({ fen: 'incoming-fen', variant: 'threecheck', seq: 1 });
+
+  assert.deepEqual(events, [
+    ['variant', 'threecheck'],
+    ['fen', 'incoming-fen'],
+    ['variant', 'standard'],
+    ['fen', 'rollback-fen'],
+  ]);
+  assert.equal(gameState.chessVariant, 'standard');
   assert.equal(currentFen, 'rollback-fen');
 });

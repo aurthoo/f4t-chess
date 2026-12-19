@@ -15,3 +15,19 @@
 - `lib/network.js`: stale `GAME_STATE` guard and canonical mismatch rollback.
 - `lib/board-ui.js`: await position update before marker work.
 - `test/board-projection.test.js`: async and rollback regression coverage.
+
+# Task 4 Fix Round 2
+
+## Changes
+- Restored the pre-sync variant after failed or canonically mismatched `GAME_STATE` application, before restoring the rollback FEN.
+- Serialized board projections and made concurrent requests latest-wins: stale queued requests are skipped, while an in-flight request finishes before the latest request is applied.
+- Added regressions for snapshot mismatch rollback across variants and concurrent asynchronous projections.
+
+## Validation
+- Targeted `node --test test/board-projection.test.js`: 7 tests passed.
+- `npm test`: 63 tests passed.
+
+## Diff Summary
+- `lib/network.js`: variant/FEN rollback for failed and mismatched snapshot application.
+- `lib/board-ui.js`: serialized, latest-wins `projectPosition`.
+- `test/board-projection.test.js`: concurrent projection and variant rollback coverage.
