@@ -23,18 +23,26 @@ ${withoutImports.replace('export { BoardUI };', 'globalThis.BoardUI = BoardUI;')
   return context.globalThis.BoardUI;
 }
 
-test('projectPosition updates FEN before clearing and reapplies last-move markers', async () => {
+test('projectPosition waits for position update before clearing and reapplies markers', async () => {
   const BoardUI = await loadBoardUI();
   const calls = [];
   const boardUI = new BoardUI();
   boardUI.markerType = { frame: 'frame', circleDanger: 'circleDanger' };
+  let resolvePosition;
+  const positionPending = new Promise(resolve => { resolvePosition = resolve; });
   boardUI.board = {
-    setPosition: (fen, animate) => calls.push(['position', fen, animate]),
+    setPosition: (fen, animate) => {
+      calls.push(['position', fen, animate]);
+      return positionPending;
+    },
     removeMarkers: () => calls.push(['clear']),
     addMarker: (type, square) => calls.push(['marker', type, square]),
   };
 
-  boardUI.projectPosition('canonical-fen', { from: 'e2', to: 'e4' });
+  const projection = boardUI.projectPosition('canonical-fen', { from: 'e2', to: 'e4' });
+  assert.deepEqual(calls, [['position', 'canonical-fen', false]]);
+  resolvePosition();
+  await projection;
 
   assert.deepEqual(calls, [
     ['position', 'canonical-fen', false],
@@ -126,4 +134,48 @@ test('opponent MOVE rejects stale, duplicate, and mismatched canonical state', a
   assert.equal(projections, 1);
   network.handleOpponentMove({ from: 'e2', to: 'e4', fen: canonical, seq: 1 });
   assert.equal(projections, 1);
+});
+
+test('GAME_STATE ignores stale sequences', async () => {
+  globalThis.window = {
+    location: { href: 'https://example.com/' },
+    addEventListener: () => {},
+    parent: { postMessage: () => {} },
+  };
+  const { NetworkManager } = await import('../lib/network.js');
+  let loads = 0;
+  const gameState = {
+    chessVariant: 'standard',
+    getAcknowledgedSequence: () => 7,
+    loadFEN: () => { loads += 1; },
+  };
+  const network = new NetworkManager(gameState, {}, { isArmed: () => false }, {}, {});
+
+  network.handleGameState({ fen: 'incoming', seq: 7 });
+  assert.equal(loads, 0);
+});
+
+test('GAME_STATE rolls back canonical mismatch to the pre-sync snapshot', async () => {
+  globalThis.window = {
+    location: { href: 'https://example.com/' },
+    addEventListener: () => {},
+    parent: { postMessage: () => {} },
+  };
+  const { NetworkManager } = await import('../lib/network.js');
+  const loads = [];
+  let currentFen = 'rollback-fen';
+  const gameState = {
+    chessVariant: 'standard',
+    getAcknowledgedSequence: () => 0,
+    getFEN: () => currentFen,
+    loadFEN(fen) {
+      loads.push(fen);
+      currentFen = fen === 'incoming-fen' ? 'canonicalized-differently' : fen;
+    },
+  };
+  const network = new NetworkManager(gameState, {}, { isArmed: () => false }, {}, {});
+
+  network.handleGameState({ fen: 'incoming-fen', seq: 1 });
+  assert.deepEqual(loads, ['incoming-fen', 'rollback-fen']);
+  assert.equal(currentFen, 'rollback-fen');
 });
