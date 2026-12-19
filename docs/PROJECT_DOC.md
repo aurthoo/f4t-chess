@@ -230,11 +230,11 @@ f4t-chess/
 
 ### Pre-Publish
 
-- [ ] GitHub Pages enabled (main branch, root folder)
-- [ ] App accessible at `https://aurthoo.github.io/f4t-chess`
-- [ ] icon.png is exactly 48×48 PNG
-- [ ] index.html loads without console errors
-- [ ] Tested in Free4Talk dev mode (`?app-store-dev=true`)
+- [x] GitHub Pages enabled (main branch, root folder)
+- [x] App accessible at `https://aurthoo.github.io/f4t-chess`
+- [x] icon.png is exactly 48×48 PNG
+- [x] index.html loads without console errors
+- [x] Tested in Free4Talk dev mode (`?app-store-dev=true`)
 - [ ] 2-player game completes without bugs
 
 ### Publishing Request Email
