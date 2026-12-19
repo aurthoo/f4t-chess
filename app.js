@@ -197,6 +197,7 @@ function handleMoveInput(event) {
         updateStatus();
         sendMove(move);
         checkGameOver();
+        renderMoveList();
 
         // Send acknowledgment request (fire-and-ack)
         // The opponent should ACK this move; we'll track it
@@ -389,6 +390,7 @@ function applyOpponentMove(data) {
     highlightLastMove(move.from, move.to);
     updateStatus();
     checkGameOver();
+    renderMoveList();
 
     // Update sequence tracking
     if (data.seq !== undefined) {
@@ -476,6 +478,7 @@ function handleGameOver(data) {
 
   // Show rematch and new game buttons
   elements.newGameBtn.style.display = 'inline-block';
+  // Hide move list panel
   elements.rematchBtn.style.display = 'inline-block';
   
   // Show PGN export button
@@ -616,6 +619,8 @@ function newGame() {
     sendGameState();
     startClock();
   }
+  
+  renderMoveList();
 }
 
 /** Request game state sync (for guests) */
@@ -774,6 +779,67 @@ function exportPGN() {
   link.click();
 }
 
-/** Start the app */
+
+/** Render move list UI */
+function renderMoveList() {
+  const moves = game.history({ verbose: true });
+  const moveListDiv = document.getElementById('move-list');
+  const moveListPanel = document.getElementById('move-list-panel');
+  
+  if (moves.length === 0) {
+    moveListDiv.innerHTML = 'No moves yet';
+    moveListPanel.style.display = 'none';
+    return;
+  }
+  
+  moveListPanel.style.display = 'block';
+  let html = '';
+  
+  moves.forEach((move, index) => {
+    const san = move.san;
+    const moveNumber = Math.floor(index / 2) + 1;
+    const isWhiteMove = index % 2 === 0;
+    const opponentColor = isWhiteMove ? 'Black' : 'White';
+    
+    // Add annotation based on move type
+    let annotation = '';
+    if (move.captured) {
+      annotation = ' (capture)';
+    }
+    
+    // Highlight the move if it's the current position boundary
+    const isCurrent = index === game.history().length - 1;
+    
+    html += `<div style="padding: 2px 4px; border-radius: 3px; margin: 2px 0;
+      cursor: pointer; color: ${isCurrent ? 'var(--accent)' : 'var(--muted-foreground)'}"
+      onclick="navigateToMove(${index})">
+      <span style="width: 30px;">${moveNumber}.</span>
+      <span>${san}${annotation}</span>
+    </div>`;
+  });
+  
+  moveListDiv.innerHTML = html;
+}
+
+/** Navigate to move at given index */
+function navigateToMove(moveIndex) {
+  const moves = game.history({ verbose: true });
+  if (moveIndex < 0 || moveIndex >= moves.length) return;
+  
+  // Make the move and update board
+  for (let i = 0; i <= moveIndex; i++) {
+    game.makeMove(moves[i]);
+  }
+  
+  board.setPosition(game.fen(), false);
+  clearHighlights();
+  updateStatus();
+  checkGameOver();
+  
+  // Hide move list
+  document.getElementById('move-list-panel').style.display = 'none';
+}
+
+/** Start the app *//** Start the app */
 init();
 export { init, newGame };
