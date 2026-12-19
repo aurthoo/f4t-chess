@@ -1,133 +1,122 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Chess - Free4Talk</title>
 
-    <!-- cm-chessboard CSS -->
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/cm-chessboard@8/assets/chessboard.css"
-    />
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/cm-chessboard@8/assets/extensions/markers/markers.css"
-    />
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/cm-chessboard@8/assets/extensions/promotion-dialog/promotion-dialog.css"
-    />
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/cm-chessboard@8/assets/extensions/arrows/arrows.css"
-    />
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chess - Free4Talk</title>
 
-    <!-- App styles -->
-    <link rel="stylesheet" href="styles.css" />
-  </head>
+  <!-- cm-chessboard CSS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cm-chessboard@8/assets/chessboard.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cm-chessboard@8/assets/extensions/markers/markers.css" />
+  <link rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/cm-chessboard@8/assets/extensions/promotion-dialog/promotion-dialog.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cm-chessboard@8/assets/extensions/arrows/arrows.css" />
 
-  <body>
-    <div class="app-container">
-      <!-- <header class="header">
+  <!-- App styles -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+  <div class="app-container">
+    <!-- <header class="header">
       <h1>♟️ Chess</h1>
       <div class="subtitle">Free4Talk Multiplayer</div>
     </header> -->
 
+
+
+    <div class="board-wrapper">
+      <div id="board"></div>
+    </div>
+
+    <section id="match-lobby" aria-label="Match lobby">
       <div class="status-bar">
         <div id="status" class="status">Connecting...</div>
-        <!-- <div id="turn" class="turn-info">Waiting...</div> -->
+        <div id="turn" class="turn-info">Waiting...</div>
         <div id="match-status" class="status">Lobby</div>
 
-        <!-- <div class="player-colors">
-        <div id="player-color" class="player-color me">You: <span id="player-color-value">?</span></div>
-        <div id="opponent-color" class="player-color opponent">Opponent: <span id="opponent-color-value">?</span></div>
-      </div> -->
-      </div>
-
-      <div class="board-wrapper">
-        <div id="board"></div>
-      </div>
-
-      <section id="match-lobby" aria-label="Match lobby">
-        <div class="controls">
-          <button id="challengeBtn" class="btn btn-primary">Challenge opponent</button>
-          <button id="acceptChallengeBtn" class="btn btn-success" disabled>Accept challenge</button>
-          <button id="declineChallengeBtn" class="btn btn-danger" disabled>
-            Decline challenge
-          </button>
-          <button id="cancelChallengeBtn" class="btn btn-secondary" disabled>
-            Cancel challenge
-          </button>
-          <button id="startMatchBtn" class="btn btn-primary" disabled>Start match</button>
+        <div class="player-colors">
+          <div id="player-color" class="player-color me">You: <span id="player-color-value">?</span></div>
+          <div id="opponent-color" class="player-color opponent">Opponent: <span id="opponent-color-value">?</span>
+          </div>
         </div>
-      </section>
-
+      </div>
       <div class="controls">
-        <button id="drawBtn" class="btn btn-secondary" disabled>Offer Draw</button>
-        <button id="resignBtn" class="btn btn-danger" disabled>Resign</button>
-        <button id="undoBtn" class="btn btn-secondary" disabled>Undo</button>
-        <button id="redoBtn" class="btn btn-secondary" disabled>Redo</button>
-        <button id="newGameBtn" class="btn btn-success" disabled>New Game</button>
-        <button id="rematchBtn" class="btn btn-primary" style="display: none">Rematch</button>
-        <button id="pgnExportBtn" class="btn btn-secondary" style="display: none">
-          Export PGN
+        <button id="challengeBtn" class="btn btn-primary">Challenge opponent</button>
+        <button id="acceptChallengeBtn" class="btn btn-success" disabled>Accept challenge</button>
+        <button id="declineChallengeBtn" class="btn btn-danger" disabled>
+          Decline challenge
         </button>
-        <select id="timeControl" class="btn btn-secondary" disabled>
-          <option value="unlimited" selected>Unlimited</option>
-          <option value="1+0">1+0</option>
-          <option value="3+0">3+0</option>
-          <option value="5+3">5+3</option>
-          <option value="10+0">10+0</option>
-          <option value="custom">Custom</option>
-        </select>
-        <select id="chessVariant" class="btn btn-secondary" disabled>
-          <option value="standard">Standard</option>
-          <option value="chess960">Chess960</option>
-          <option value="kingofthehill">King of the Hill</option>
-          <option value="threecheck">Three Check</option>
-        </select>
+        <button id="cancelChallengeBtn" class="btn btn-secondary" disabled>
+          Cancel challenge
+        </button>
+        <button id="startMatchBtn" class="btn btn-primary" disabled>Start match</button>
       </div>
+    </section>
 
-      <details class="game-info">
-        <summary>Game Details</summary>
-        <div class="info-row">
-          <span class="info-label">FEN:</span>
-          <span id="fen" class="info-value">-</span>
-        </div>
-        <div class="info-row">
-          <span class="info-label">PGN:</span>
-          <span id="pgn" class="info-value">-</span>
-        </div>
-        <div class="info-row">
-          <span class="info-label">Clock:</span>
-          <span id="clockWhite" class="info-value clock-value">5:00</span>
-          <span id="clockBlack" class="info-value clock-value">5:00</span>
-        </div>
-      </details>
-      <footer class="footer">
-        <span id="app-version">v0.1.0</span>
-      </footer>
+    <div class="controls">
+      <button id="drawBtn" class="btn btn-secondary" disabled>Offer Draw</button>
+      <button id="resignBtn" class="btn btn-danger" disabled>Resign</button>
+      <button id="undoBtn" class="btn btn-secondary" disabled>Undo</button>
+      <button id="redoBtn" class="btn btn-secondary" disabled>Redo</button>
+      <button id="newGameBtn" class="btn btn-success" disabled>New Game</button>
+      <button id="rematchBtn" class="btn btn-primary" style="display: none">Rematch</button>
+      <button id="pgnExportBtn" class="btn btn-secondary" style="display: none">
+        Export PGN
+      </button>
+      <select id="timeControl" class="btn btn-secondary" disabled>
+        <option value="unlimited" selected>Unlimited</option>
+        <option value="1+0">1+0</option>
+        <option value="3+0">3+0</option>
+        <option value="5+3">5+3</option>
+        <option value="10+0">10+0</option>
+        <option value="custom">Custom</option>
+      </select>
+      <select id="chessVariant" class="btn btn-secondary" disabled>
+        <option value="standard">Standard</option>
+        <option value="chess960">Chess960</option>
+        <option value="kingofthehill">King of the Hill</option>
+        <option value="threecheck">Three Check</option>
+      </select>
     </div>
-    <div
-      id="move-list-panel"
-      style="
+
+    <details class="game-info">
+      <summary>Game Details</summary>
+      <div class="info-row">
+        <span class="info-label">FEN:</span>
+        <span id="fen" class="info-value">-</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">PGN:</span>
+        <span id="pgn" class="info-value">-</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Clock:</span>
+        <span id="clockWhite" class="info-value clock-value">5:00</span>
+        <span id="clockBlack" class="info-value clock-value">5:00</span>
+      </div>
+    </details>
+    <footer class="footer">
+      <span id="app-version">v0.1.0</span>
+    </footer>
+  </div>
+  <div id="move-list-panel" style="
         margin-top: 12px;
         max-height: 240px;
         font-family: monospace;
         font-size: 0.75rem;
         display: none;
-      "
-    >
-      <div class="move-list-header">
-        <span>Move</span>
-        <span>SAN</span>
-      </div>
-      <div id="move-list" class="move-list"></div>
+      ">
+    <div class="move-list-header">
+      <span>Move</span>
+      <span>SAN</span>
     </div>
+    <div id="move-list" class="move-list"></div>
+  </div>
 
-    <!-- Load libraries via CDN (ES Modules) -->
-    <script type="importmap">
+  <!-- Load libraries via CDN (ES Modules) -->
+  <script type="importmap">
       {
         "imports": {
           "chess.js": "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm",
@@ -139,10 +128,11 @@
       }
     </script>
 
-    <!-- Free4Talk Client (loads first, sets up window.Free4TalkClient) -->
-    <script type="module" src="./dist/lib/free4talk-client.js"></script>
+  <!-- Free4Talk Client (loads first, sets up window.Free4TalkClient) -->
+  <script type="module" src="./dist/lib/free4talk-client.js"></script>
 
-    <!-- Main App -->
-    <script type="module" src="./dist/app.js"></script>
-  </body>
+  <!-- Main App -->
+  <script type="module" src="./dist/app.js"></script>
+</body>
+
 </html>
