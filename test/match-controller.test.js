@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { MatchController, MATCH_STATES } = await import('../lib/match-controller.js');
+const { validateMatchEnvelope } = await import('../lib/match-protocol.js');
 
 const participants = [
   { id: 'owner', role: 'OWNER' },
@@ -65,4 +66,75 @@ test('only OWNER/GUEST participants are eligible', () => {
     localId: 'spectator', localRole: 'SPECTATOR', participants,
   });
   assert.equal(spectator.offerChallenge({}), null);
+});
+
+test('emitted envelopes are valid and broadcast guest challenges reach the owner', () => {
+  const emitted = [];
+  const owner = new MatchController({
+    localId: 'owner',
+    localRole: 'OWNER',
+    participants,
+    send: envelope => emitted.push(envelope),
+  });
+  assert.equal(owner.handleEnvelope({
+    matchId: 'guest-match',
+    matchVersion: '1',
+    protocolVersion: '1',
+    senderId: 'guest',
+    seq: 1,
+    type: 'MATCH_CHALLENGE',
+    payload: { settings: {} },
+  }), true);
+  assert.equal(owner.getState(), MATCH_STATES.CHALLENGE_RECEIVED);
+  assert.equal(owner.acceptChallenge('guest-match', 'guest'), true);
+  assert.equal(validateMatchEnvelope(emitted.at(-1), { matchId: 'guest-match' }).valid, true);
+});
+
+test('broadcast accepts lock one opponent and ignore subsequent accepts', () => {
+  const owner = new MatchController({ localId: 'owner', localRole: 'OWNER', participants });
+  const match = owner.offerChallenge({});
+  assert.equal(owner.handleEnvelope({
+    matchId: match.matchId,
+    senderId: 'guest',
+    type: 'MATCH_ACCEPT',
+    payload: { participantId: 'guest' },
+  }), true);
+  assert.equal(owner.opponentId, 'guest');
+  assert.equal(owner.handleEnvelope({
+    matchId: match.matchId,
+    senderId: 'guest',
+    type: 'MATCH_ACCEPT',
+    payload: { participantId: 'guest' },
+  }), false);
+});
+
+test('decline and cancel return broadcasts to lobby', () => {
+  const receiver = new MatchController({ localId: 'guest', localRole: 'GUEST', participants });
+  const challenge = {
+    matchId: 'match-1',
+    senderId: 'owner',
+    type: 'MATCH_CHALLENGE',
+    payload: { settings: {} },
+  };
+  assert.equal(receiver.handleEnvelope(challenge), true);
+  assert.equal(receiver.declineChallenge('match-1'), true);
+  assert.equal(receiver.getState(), MATCH_STATES.LOBBY);
+
+  assert.equal(receiver.handleEnvelope(challenge), true);
+  assert.equal(receiver.cancelChallenge('match-1'), true);
+  assert.equal(receiver.getState(), MATCH_STATES.LOBBY);
+});
+
+test('pause resume and finished lifecycle transitions', () => {
+  const owner = new MatchController({ localId: 'owner', localRole: 'OWNER', participants });
+  const match = owner.offerChallenge({});
+  assert.equal(owner.acceptChallenge(match.matchId, 'guest'), true);
+  assert.equal(owner.startMatch(), true);
+  assert.equal(owner.getState(), MATCH_STATES.STARTED);
+  assert.equal(owner.pauseMatch(), true);
+  assert.equal(owner.getState(), MATCH_STATES.PAUSED);
+  assert.equal(owner.resumeMatch(), true);
+  assert.equal(owner.getState(), MATCH_STATES.STARTED);
+  assert.equal(owner.finishMatch(), true);
+  assert.equal(owner.getState(), MATCH_STATES.FINISHED);
 });

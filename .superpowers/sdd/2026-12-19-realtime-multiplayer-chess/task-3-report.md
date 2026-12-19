@@ -29,3 +29,11 @@ DONE — match lifecycle state machine, challenge locking, app controls, lobby s
 ## Concerns
 
 - Match protocol envelopes from `Free4Talk` application messages are handed to `MatchController`; production participants and sequence context should be connected consistently with the existing network match context before stricter match transport is enabled.
+
+## Fix round 1
+
+- Match-controller emissions now pass `validateMatchEnvelope` before broadcasting, and controller construction/emission was aligned with mandatory match and protocol versions.
+- Broadcast challenge handling now accepts eligible OWNER/GUEST senders and receivers; guest-originated challenges can be received and processed by the OWNER, while challenge senders and receivers are not rejected solely by receiver role.
+- Added centralized BoardUI move-input guarding. Board initialization no longer enables input, and `enableMoveInput`/`handleMoveInput` require the app guard (match `STARTED` plus `gameState.canMove()`), preventing app, game-management, or network enable calls from bypassing match and turn gating.
+- Expanded controller tests for emitted envelope validity, guest challenges received by OWNER, broadcast receive/accept locking, decline/cancel, pause/resume/finished, and subsequent accepts.
+- Verification: `npm test` passes all 55 tests and `git diff --check` passes.

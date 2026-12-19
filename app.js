@@ -44,6 +44,9 @@ const clock = new Clock();
 const matchController = new MatchController({
   send: envelope => Free4Talk.broadcast(envelope, { protocol: Free4Talk.PROTOCOL.TCP }),
 });
+boardUI.setMoveInputGuard(() =>
+  matchController.getState() === MATCH_STATES.STARTED && gameState.canMove()
+);
 
 const moveListManager = new MoveListManager(
   null, // will be set after DOM ready
@@ -209,7 +212,10 @@ async function init() {
     updateMatchUI();
   };
   document.getElementById('acceptChallengeBtn').onclick = () => {
-    matchController.acceptChallenge(matchController.matchId, matchController.localId);
+    const participantId = matchController.localRole === 'OWNER'
+      ? matchController.opponentId
+      : matchController.localId;
+    matchController.acceptChallenge(matchController.matchId, participantId);
     updateMatchUI();
   };
   document.getElementById('cancelChallengeBtn').onclick = () => {
