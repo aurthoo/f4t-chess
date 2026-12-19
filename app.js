@@ -635,6 +635,8 @@ function requestSync() {
 async function init() {
   // Cache DOM elements
   elements.status = document.getElementById('status');
+  // Update player profile from Free4Talk
+  const me = Free4TalkClient.getState().me;  if (me && me.id) {    const playerIdSpan = document.getElementById('player-id');    if (playerIdSpan) {      playerIdSpan.textContent = me.id.substring(0, 8) + "...";    }  }  
   elements.turn = document.getElementById('turn');
   elements.pgn = document.getElementById('pgn');
   elements.fen = document.getElementById('fen');
