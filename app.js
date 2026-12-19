@@ -26,6 +26,9 @@ import { createMoveInputHandler } from './lib/move-handler.js';
 import { setupFree4TalkHandlers } from './lib/free4talk-handler.js';
 import { restorePersistedGame } from './lib/game-restore.js';
 import { createNetworkUICallbacks, applyRemoteNewGame } from './lib/network-callbacks.js';
+import { Free4TalkClient as Free4Talk } from './assets/free4talk-client.js';
+import { MatchController, MATCH_STATES } from './lib/match-controller.js';
+import { isMatchEnvelope } from './lib/match-protocol.js';
 
 // DOM elements cache
 const elements = {};
@@ -38,6 +41,10 @@ undoRedo.onChange = () => {
 };
 const boardUI = new BoardUI();
 const clock = new Clock();
+const matchController = new MatchController({
+  send: envelope => Free4Talk.broadcast(envelope, { protocol: Free4Talk.PROTOCOL.TCP }),
+});
+
 const moveListManager = new MoveListManager(
   null, // will be set after DOM ready
   null,
@@ -118,6 +125,35 @@ const onTimeLoss = createTimeLossHandler(deps);
 const networkUICallbacks = createNetworkUICallbacks(deps);
 networkManager.uiCallbacks = networkUICallbacks;
 
+/** Update challenge/lobby UI and pre-start move input. */
+function updateMatchUI() {
+  const snapshot = matchController.getSnapshot();
+  const matchStatus = document.getElementById('match-status');
+  const challengeBtn = document.getElementById('challengeBtn');
+  const acceptBtn = document.getElementById('acceptChallengeBtn');
+  const cancelBtn = document.getElementById('cancelChallengeBtn');
+  const startBtn = document.getElementById('startMatchBtn');
+  if (matchStatus) {
+    const copy = {
+      [MATCH_STATES.LOBBY]: 'Lobby — offer a challenge or wait for one.',
+      [MATCH_STATES.CHALLENGE_SENT]: 'Challenge sent — waiting for an opponent.',
+      [MATCH_STATES.CHALLENGE_RECEIVED]: 'Challenge received — accept or decline.',
+      [MATCH_STATES.START_PENDING]: 'Confirmation complete — waiting for match start.',
+      [MATCH_STATES.STARTED]: 'Match started.',
+      [MATCH_STATES.PAUSED]: 'Match paused.',
+      [MATCH_STATES.FINISHED]: 'Match finished.',
+    };
+    matchStatus.textContent = copy[snapshot.state] ?? copy[MATCH_STATES.LOBBY];
+  }
+  if (challengeBtn) challengeBtn.disabled = snapshot.state !== MATCH_STATES.LOBBY;
+  if (acceptBtn) acceptBtn.disabled = snapshot.state !== MATCH_STATES.CHALLENGE_RECEIVED;
+  if (cancelBtn) cancelBtn.disabled = ![MATCH_STATES.CHALLENGE_SENT, MATCH_STATES.CHALLENGE_RECEIVED, MATCH_STATES.START_PENDING].includes(snapshot.state);
+  if (startBtn) startBtn.disabled = snapshot.state !== MATCH_STATES.START_PENDING || matchController.localRole !== 'OWNER';
+
+  if (snapshot.state === MATCH_STATES.STARTED) boardUI.enableMoveInput();
+  else boardUI.disableMoveInput();
+}
+
 /** Initialize the application */
 async function init() {
   // Cache DOM elements
@@ -140,6 +176,23 @@ async function init() {
     // version unavailable; keep placeholder
   }
 
+  updateMatchUI();
+
+  Free4Talk.on('me', me => {
+    matchController.localId = me.id;
+    matchController.localRole = me.role;
+    updateMatchUI();
+  });
+  Free4Talk.on('participant-list', participants => {
+    matchController.setParticipants(participants);
+  });
+  Free4Talk.on('message', message => {
+    const envelope = message?.data ?? message;
+    if (!isMatchEnvelope(envelope)) return;
+    if (matchController.handleEnvelope(envelope)) updateMatchUI();
+  });
+
+  // Set up button handlers
   // Set up button handlers
   elements.drawBtn.onclick = deps.offerDraw;
   elements.resignBtn.onclick = deps.resign;
@@ -147,6 +200,26 @@ async function init() {
   elements.redoBtn.onclick = deps.redoMove;
   elements.newGameBtn.onclick = deps.newGame;
   elements.rematchBtn.onclick = deps.newGame; // rematch = new game with same settings
+  elements.pgnExportBtn.onclick = deps.exportPGN;
+  document.getElementById('challengeBtn').onclick = () => {
+    matchController.offerChallenge({
+      timeControl: elements.timeControl?.value,
+      variant: elements.chessVariant?.value,
+    });
+    updateMatchUI();
+  };
+  document.getElementById('acceptChallengeBtn').onclick = () => {
+    matchController.acceptChallenge(matchController.matchId, matchController.localId);
+    updateMatchUI();
+  };
+  document.getElementById('cancelChallengeBtn').onclick = () => {
+    matchController.cancelChallenge();
+    updateMatchUI();
+  };
+  document.getElementById('startMatchBtn').onclick = () => {
+    matchController.startMatch();
+    updateMatchUI();
+  };
   elements.pgnExportBtn.onclick = deps.exportPGN;
   elements.timeControl.onchange = () => {
     const selected = elements.timeControl.value;
@@ -197,6 +270,7 @@ export {
   gameState,
   init,
   networkManager,
+  matchController,
   newGame,
   soundManager,
 };
