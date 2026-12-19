@@ -282,6 +282,84 @@
         background: #3a3a5a;
       }
     }
+
+    /* Move list */
+    :root {
+      --move-muted: #666;
+      --move-accent: #1a73e8;
+      --move-border: rgba(0, 0, 0, 0.15);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --move-muted: #aaa;
+        --move-accent: #7ab8ff;
+        --move-border: rgba(255, 255, 255, 0.25);
+      }
+    }
+
+    .move-list-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--move-border);
+      color: var(--move-muted);
+    }
+
+    .move-list {
+      height: 100px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .move-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 4px;
+      border-radius: 3px;
+    }
+
+    .move-row.move-current {
+      color: var(--move-accent);
+      font-weight: 600;
+    }
+
+    .move-number {
+      width: 30px;
+      color: var(--move-muted);
+    }
+
+    .move-row.move-current .move-number {
+      color: var(--move-accent);
+    }
+
+    .move-san {
+      font-weight: 600;
+    }
+
+    .move-annotation {
+      display: inline-flex;
+      gap: 4px;
+      margin-left: auto;
+    }
+
+    .annotation-badge {
+      border: 1px solid var(--move-border);
+      border-radius: 999px;
+      padding: 0 4px;
+      font-size: 0.65rem;
+      line-height: 1.4;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      opacity: 0.8;
+    }
+
+    .move-row.move-current .annotation-badge {
+      border-color: currentColor;
+      opacity: 1;
+    }
   </style>
 </head>
 
@@ -310,16 +388,6 @@
       <button id="newGameBtn" class="btn btn-success" disabled>New Game</button>
       <button id="rematchBtn" class="btn btn-primary" style="display: none;">Rematch</button>
       <button id="pgnExportBtn" class="btn btn-secondary" style="display: none;">Export PGN</button>
-      <input type="text" id="chatInput" class="btn btn-secondary"
-        style="flex: 1; border-radius: 4px; padding: 4px; border: 1px solid #ddd; background: transparent; color: #fff; margin-left: 8px; min-width: 120px;"
-        placeholder="gg wp" disabled />
-      <button id="sendChatBtn" class="btn btn-secondary" style="display: none; margin-left: 4px;">Send</button>
-      <div style="display: flex; gap: 4px; align-items: center; margin-left: 8px;">
-        <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 1.2rem;">🙂</button>
-        <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 1.2rem;">🙁</button>
-        <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 1.2rem;">❤️</button>
-        <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 1.2rem;">👍</button>
-      </div>
       <select id="timeControl" class="btn btn-secondary" disabled>
         <option value="1+0">1+0</option>
         <option value="3+0">3+0</option>
@@ -353,13 +421,12 @@
     </details>
   </div>
   <div id="move-list-panel"
-    style="margin-top: 12px; max-height: 200px; overflow-y: auto; font-family: monospace; font-size: 0.75rem; display: none;">
-    <div
-      style="display: flex; justify-content: space-between; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid #ddd;">
+    style="margin-top: 12px; max-height: 240px; font-family: monospace; font-size: 0.75rem; display: none;">
+    <div class="move-list-header">
       <span>Move</span>
-      <span>San</span>
+      <span>SAN</span>
     </div>
-    <div id="move-list" style="height: 100px;"></div>
+    <div id="move-list" class="move-list"></div>
   </div>
 
   <!-- Load libraries via CDN (ES Modules) -->
@@ -380,11 +447,6 @@
 
   <!-- Main App -->
   <script type="module" src="./app.js"></script>
-  <div id="chat-container"
-    style="margin-top: 12px; max-height: 150px; overflow-y: auto; font-size: 0.75rem; background: #f8f8f8; padding: 8px; border-radius: 4px; display: none;">
-    <div style="font-size: 0.7rem; color: #666;">Chat</div>
-    <div id="chat-messages" style="height: 100px;"></div>
-  </div>
 </body>
 
 </html>

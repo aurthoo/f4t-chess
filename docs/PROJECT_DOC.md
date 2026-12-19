@@ -133,12 +133,12 @@ f4t-chess/
 
 | ID  | Task            | Description                                                    | Effort |
 | --- | --------------- | -------------------------------------------------------------- | ------ |
-| 3.1 | In-Game Chat    | Quick messages via Free4Talk MESSAGE (gg, rematch?, good move) | 2 hr   |
-| 3.2 | Emoji Reactions | On-move reactions (?, ?, ?, ?)                                 | 1 hr   |
 | 3.3 | Player Profiles | Show Free4Talk avatar/name via `createClientIframe`            | 1 hr   |
 | 3.4 | Game History    | LocalStorage: recent opponents, results, PGN, dates            | 2 hr   |
 | 3.5 | Invite Friend   | Copy room link / share via Free4Talk                           | 1 hr   |
 | 3.6 | Online Status   | Show opponent online/offline in real-time                      | 1 hr   |
+
+Chat, emoji reactions, and other messaging features are out of scope.
 
 **Deliverable:** Social chess experience
 

@@ -5,11 +5,8 @@
 
 import { Free4TalkClient } from './assets/free4talk-client.js';
 import { BoardUI } from './lib/board-ui.js';
-import { ChatManager } from './lib/chat.js';
 import { Clock, formatTime, parseTimeControl } from './lib/clock.js';
-import {
-  COLOR
-} from './lib/constants.js';
+import { COLOR, resultForWinner } from './lib/constants.js';
 import { GameState } from './lib/game-state.js';
 import { MoveListManager } from './lib/move-list.js';
 import { NetworkManager } from './lib/network.js';
@@ -26,8 +23,6 @@ const elements = {
   newGameBtn: null,
   rematchBtn: null,
   pgnExportBtn: null,
-  chatInput: null,
-  sendChatBtn: null,
   timeControl: null,
   chessVariant: null,
   boardContainer: null,
@@ -35,8 +30,6 @@ const elements = {
   clockBlack: null,
   moveListDiv: null,
   moveListPanel: null,
-  chatContainer: null,
-  chatMessages: null,
   playerId: null,
 };
 
@@ -48,11 +41,11 @@ const networkManager = new NetworkManager(gameState, boardUI, clock, soundManage
 const moveListManager = new MoveListManager(
   null, // will be set after DOM ready
   null,
-  gameState,
-  boardUI,
-  networkManager
+  gameState
 );
-let chatManager = null;
+let pendingNewGame = null;
+let lastTimeControl = '1+0';
+let customMinutes = null;
 
 /** Initialize DOM element references */
 function cacheElements() {
@@ -65,8 +58,6 @@ function cacheElements() {
   elements.newGameBtn = document.getElementById('newGameBtn');
   elements.rematchBtn = document.getElementById('rematchBtn');
   elements.pgnExportBtn = document.getElementById('pgnExportBtn');
-  elements.chatInput = document.getElementById('chatInput');
-  elements.sendChatBtn = document.getElementById('sendChatBtn');
   elements.timeControl = document.getElementById('timeControl');
   elements.chessVariant = document.getElementById('chessVariant');
   elements.boardContainer = document.getElementById('board');
@@ -74,28 +65,17 @@ function cacheElements() {
   elements.clockBlack = document.getElementById('clockBlack');
   elements.moveListDiv = document.getElementById('move-list');
   elements.moveListPanel = document.getElementById('move-list-panel');
-  elements.chatContainer = document.getElementById('chat-container');
-  elements.chatMessages = document.getElementById('chat-messages');
   elements.playerId = document.getElementById('player-id');
 
   // Initialize move list manager with DOM elements
   moveListManager.moveListDiv = elements.moveListDiv;
   moveListManager.moveListPanel = elements.moveListPanel;
-
-  // Initialize chat manager
-  chatManager = new ChatManager(
-    elements.chatInput,
-    elements.sendChatBtn,
-    elements.chatContainer,
-    elements.chatMessages,
-    networkManager
-  );
 }
 
 /** Update UI status display */
 function updateStatus() {
-  const turn = gameState.getTurn() === COLOR.white ? 'White' : 'Black';
-  elements.turn.textContent = `${turn} to move`;
+  const turn = gameState.getTurnColor();
+  elements.turn.textContent = `${turn === COLOR.white ? 'White' : 'Black'} to move`;
 
   // Update clock display
   const time = gameState.getClockTime();
@@ -119,17 +99,16 @@ function updateStatus() {
   elements.fen.textContent = gameState.getFEN();
 }
 
+let lastMovePlayed = false;
+
 /** Handle move input from user */
 function handleMoveInput(event) {
-  if (gameState.gameOver) return false;
+  if (!gameState.canMove()) return false;
 
   // Only allow moves on our turn
-  if (gameState.getTurn() !== gameState.myColor) {
-    return false;
-  }
-
   switch (event.type) {
     case 'moveInputStarted': {
+      lastMovePlayed = false;
       // Show legal moves for the selected piece
       boardUI.showLegalMoves(event.square, gameState.game);
       return true;
@@ -144,6 +123,11 @@ function handleMoveInput(event) {
       });
 
       if (move) {
+        lastMovePlayed = true;
+
+        // Award increment before syncing so the payload includes it.
+        clock.addIncrement(gameState.myColor);
+
         // Increment move sequence for sync
         gameState.incrementSequence();
 
@@ -160,14 +144,19 @@ function handleMoveInput(event) {
 
         return true;
       }
+      lastMovePlayed = false;
       return false;
     }
 
     case 'moveInputCanceled':
-    case 'moveInputFinished': {
       boardUI.clearHighlights();
+      lastMovePlayed = false;
       return true;
-    }
+
+    case 'moveInputFinished':
+      if (!lastMovePlayed) boardUI.clearHighlights();
+      lastMovePlayed = false;
+      return true;
   }
   return true;
 }
@@ -177,14 +166,32 @@ function onClockTick(whiteTime, blackTime) {
   gameState.setClockTime(whiteTime, blackTime);
   if (elements.clockWhite) elements.clockWhite.textContent = formatTime(whiteTime);
   if (elements.clockBlack) elements.clockBlack.textContent = formatTime(blackTime);
+
+  // The owner is the clock authority; keep the opponent aligned.
+  if (Free4TalkClient.isOwner()) {
+    networkManager.sendClockState(whiteTime, blackTime, clock.isPaused());
+  }
 }
 
 /** Clock time loss callback */
 function onTimeLoss(winner) {
-  elements.status.textContent = `Time loss! ${winner} wins on time!`;
+  const winnerText = winner === COLOR.white ? 'White' : 'Black';
+  elements.status.textContent = `Time loss! ${winnerText} wins on time!`;
   elements.status.className = 'status game-over';
   boardUI.disableMoveInput();
   elements.newGameBtn.style.display = 'inline-block';
+  elements.rematchBtn.style.display = 'inline-block';
+  elements.pgnExportBtn.style.display = 'inline-block';
+
+  gameState.gameOver = true;
+  clock.stop();
+  updateSetupControls();
+
+  // The owner broadcasts the authoritative result; the guest shows the
+  // local timeout and will receive the same game-over message.
+  if (Free4TalkClient.isOwner()) {
+    networkManager.broadcastGameOver(resultForWinner(winner), 'time loss');
+  }
 }
 
 /** Network UI callbacks */
@@ -205,6 +212,8 @@ const networkUICallbacks = {
     elements.rematchBtn.style.display = 'inline-block';
     elements.pgnExportBtn.style.display = 'inline-block';
     moveListManager.render();
+    clock.stop();
+    updateSetupControls();
   },
   onDrawOfferReceived: () => {
     elements.status.textContent = 'Opponent offers a draw!';
@@ -223,31 +232,33 @@ const networkUICallbacks = {
       elements.newGameBtn.style.display = 'inline-block';
       elements.rematchBtn.style.display = 'inline-block';
       elements.pgnExportBtn.style.display = 'inline-block';
+      clock.stop();
+      updateSetupControls();
     } else {
       elements.status.textContent = 'Draw offer declined';
       elements.status.className = 'status';
     }
   },
   onOpponentResign: (winner) => {
-    elements.status.textContent = `Opponent resigned. ${winner} wins!`;
+    const winnerText = winner === COLOR.white ? 'White' : 'Black';
+    elements.status.textContent = `Opponent resigned. ${winnerText} wins!`;
     elements.status.className = 'status game-over';
     boardUI.disableMoveInput();
     elements.newGameBtn.style.display = 'inline-block';
     elements.rematchBtn.style.display = 'inline-block';
     elements.pgnExportBtn.style.display = 'inline-block';
+    updateSetupControls();
   },
-  onChat: (from, text) => {
-    chatManager.displayMessage(from, text);
+  onClockState: (white, black) => {
+    if (elements.clockWhite) elements.clockWhite.textContent = formatTime(white);
+    if (elements.clockBlack) elements.clockBlack.textContent = formatTime(black);
   },
+  onNewGame: (data) => applyRemoteNewGame(data),
   onDrawOffer: () => {
     elements.status.textContent = 'Draw offered...';
     elements.status.className = 'status draw-offer';
     elements.drawBtn.textContent = 'Cancel Offer';
     elements.drawBtn.onclick = cancelDrawOffer;
-  },
-  onDrawAccept: () => {
-    elements.drawBtn.textContent = 'Offer Draw';
-    elements.drawBtn.onclick = offerDraw;
   },
   onDrawCancel: () => {
     elements.status.textContent = 'Draw offer cancelled';
@@ -256,10 +267,15 @@ const networkUICallbacks = {
     elements.drawBtn.onclick = offerDraw;
   },
   onResign: (winner) => {
-    elements.status.textContent = `You resigned. ${winner} wins!`;
+    const winnerText = winner === COLOR.white ? 'White' : 'Black';
+    elements.status.textContent = `You resigned. ${winnerText} wins!`;
     elements.status.className = 'status game-over';
     boardUI.disableMoveInput();
     elements.newGameBtn.style.display = 'inline-block';
+    elements.rematchBtn.style.display = 'inline-block';
+    elements.pgnExportBtn.style.display = 'inline-block';
+    clock.stop();
+    updateSetupControls();
   },
 };
 
@@ -287,15 +303,45 @@ function resign() {
   networkManager.resign();
 }
 
-/** Start a new game */
-function newGame() {
-  const variant = elements.chessVariant.value;
-  const startFEN = gameState.initializeVariant(variant);
+/** Read the current time-control selection, including custom minutes. */
+function readTimeControlSettings() {
+  const selected = elements.timeControl.value;
+  if (selected === 'custom') {
+    const base = (customMinutes ?? 5) * 60;
+    return { base, increment: 0, label: 'custom' };
+  }
+  const parsed = parseTimeControl(selected);
+  if (parsed) return { ...parsed, label: selected };
+  return { base: 5 * 60, increment: 0, label: '1+0' };
+}
 
+/** Enable setup controls only when no game is armed/running. */
+function updateSetupControls() {
+  const inProgress = clock.isArmed() && !gameState.gameOver;
+  elements.timeControl.disabled = inProgress;
+  elements.chessVariant.disabled = inProgress;
+}
+
+/** Apply a new game locally and optionally broadcast the setup. */
+function applyNewGameState({
+  variant,
+  timeControl,
+  base,
+  increment,
+  white = base,
+  black = base,
+  announce = true,
+}) {
+  const startFEN = gameState.initializeVariant(variant);
   boardUI.setPosition(startFEN, false);
   boardUI.clearHighlights();
+
   gameState.gameOver = false;
   gameState.pendingDrawOffer = false;
+
+  clock.reset(white, black, increment);
+  gameState.setClockTime(white, black);
+  gameState.setClockIncrement(increment);
 
   elements.status.textContent = 'New game started';
   elements.status.className = 'status';
@@ -308,19 +354,39 @@ function newGame() {
   updateStatus();
   boardUI.enableMoveInput();
 
-  // Owner sends initial state
-  if (Free4TalkClient.isOwner()) {
-    networkManager.sendGameState();
-    clock.start(gameState.game);
+  if (announce && !gameState.isSpectator) {
+    networkManager.sendNewGame({ variant, timeControl, base, increment, white, black });
   }
 
+  clock.start(gameState.game);
   moveListManager.render();
+  updateSetupControls();
 }
 
-/** Rematch: start a new game with same opponent, colors swapped */
+/** Queue a new game until the board is ready (late NEW_GAME messages). */
+function resetGameState(config, announce = true) {
+  if (!boardUI.getBoard()) {
+    pendingNewGame = { ...config, announce };
+    return;
+  }
+  pendingNewGame = null;
+  applyNewGameState({ ...config, announce });
+}
+
+/** Start a new game with the current selector settings. */
+function newGame() {
+  if (gameState.isSpectator) return;
+  const settings = readTimeControlSettings();
+  resetGameState({
+    variant: elements.chessVariant.value,
+    timeControl: settings.label,
+    base: settings.base,
+    increment: settings.increment,
+  }, true);
+}
+
+/** Rematch: start a fresh game with the same opponent. */
 function rematch() {
-  elements.rematchBtn.style.display = 'none';
-  elements.newGameBtn.style.display = 'inline-block';
   newGame();
 }
 
@@ -352,39 +418,70 @@ function exportPGN() {
   link.click();
 }
 
-/** Handle time control change */
+/** Apply a NEW_GAME received from the opponent. */
+function applyRemoteNewGame(data) {
+  if (data.variant && Array.from(elements.chessVariant.options).some((o) => o.value === data.variant)) {
+    elements.chessVariant.value = data.variant;
+  }
+  if (data.timeControl && Array.from(elements.timeControl.options).some((o) => o.value === data.timeControl)) {
+    elements.timeControl.value = data.timeControl;
+    if (data.timeControl === 'custom') {
+      customMinutes = Math.round((Number.isFinite(data.base) ? data.base : 300) / 60);
+    }
+  }
+
+  const base = Number.isFinite(data.base) ? data.base : Number.isFinite(data.white) ? data.white : 5 * 60;
+  const increment = Number.isFinite(data.increment) ? data.increment : 0;
+  const white = Number.isFinite(data.white) ? data.white : base;
+  const black = Number.isFinite(data.black) ? data.black : base;
+
+  resetGameState({
+    variant: data.variant || 'standard',
+    timeControl: data.timeControl || '1+0',
+    base,
+    increment,
+    white,
+    black,
+  }, false);
+}
+
+/** Handle time control change (applies to the next new game). */
 function onTimeControlChange() {
   const selected = elements.timeControl.value;
 
   if (selected === 'custom') {
     const minutes = prompt('Enter minutes per player:');
-    if (minutes && !isNaN(minutes)) {
-      const seconds = parseInt(minutes, 10) * 60;
-      gameState.setClockTime(seconds, seconds);
-      clock.setTime(seconds, seconds);
-      updateStatus();
+    if (minutes === null) {
+      elements.timeControl.value = lastTimeControl;
+      return;
     }
+    const parsedMinutes = parseInt(minutes, 10);
+    if (!Number.isFinite(parsedMinutes) || parsedMinutes <= 0) {
+      elements.timeControl.value = lastTimeControl;
+      return;
+    }
+    customMinutes = parsedMinutes;
+    lastTimeControl = 'custom';
   } else {
-    const parsed = parseTimeControl(selected);
-    if (parsed) {
-      gameState.setClockTime(parsed.base, parsed.base);
-      gameState.setClockIncrement(parsed.increment);
-      clock.setTime(parsed.base, parsed.base);
-      clock.setIncrement(parsed.increment);
-      updateStatus();
-    }
+    customMinutes = null;
+    lastTimeControl = selected;
   }
 
-  // Restart clock with new time control
-  clock.stop();
-  if (!gameState.gameOver && Free4TalkClient.isOwner()) {
-    clock.start(gameState.game);
-  }
+  const { base, increment } = readTimeControlSettings();
+
+  // During a game the controls are disabled; this is a safety guard so a
+  // change can't reset the clock mid-game.
+  if (clock.isArmed() && !gameState.gameOver) return;
+
+  clock.reset(base, base, increment);
+  gameState.setClockTime(base, base);
+  gameState.setClockIncrement(increment);
+  updateStatus();
 }
 
-/** Handle variant change */
+/** Handle variant change (applies to the next new game). */
 function onVariantChange() {
-  // Variant change requires a new game
+  if (clock.isArmed() && !gameState.gameOver) return;
   updateStatus();
 }
 
@@ -392,6 +489,11 @@ function onVariantChange() {
 async function init() {
   // Cache DOM elements
   cacheElements();
+
+  // Setup controls are enabled until the first game starts.
+  elements.timeControl.disabled = false;
+  elements.chessVariant.disabled = false;
+  updateSetupControls();
 
   // Set up clock callbacks
   clock.onTick(onClockTick);
@@ -411,6 +513,13 @@ async function init() {
 
     boardUI.init('board', gameState.myColor, handleMoveInput);
     updateStatus();
+
+    // A NEW_GAME can arrive before the board is initialized; apply it now.
+    if (pendingNewGame) {
+      const pending = pendingNewGame;
+      pendingNewGame = null;
+      applyNewGameState({ ...pending, announce: pending.announce === true });
+    }
   });
 
   Free4TalkClient.on('participant-list', (list) => {
@@ -434,23 +543,45 @@ async function init() {
 
   Free4TalkClient.on('display-mode', (mode) => {
     console.log('Display mode:', mode);
-    // Mute sounds if minimized
+
     if (mode === Free4TalkClient.DISPLAY_MODE.MINIMIZED) {
       soundManager.setMuted(true);
       elements.status.textContent = 'Your turn (app minimized)';
       elements.status.className = 'status';
+
+      // Pause the authoritative clock so minimizing does not cost time.
+      if (!gameState.isSpectator && clock.isArmed() && !gameState.gameOver) {
+        clock.pause();
+        const now = clock.getTime();
+        networkManager.sendClockState(now.white, now.black, true);
+      }
     } else {
       soundManager.setMuted(false);
+
+      if (!gameState.isSpectator && clock.isArmed() && !gameState.gameOver) {
+        clock.resume();
+        const now = clock.getTime();
+        networkManager.sendClockState(now.white, now.black, false);
+      }
+
+      if (!gameState.gameOver) {
+        const turn = gameState.getTurnColor();
+        elements.status.textContent = gameState.isSpectator
+          ? 'Spectator'
+          : turn === gameState.myColor
+            ? 'Your turn'
+            : 'Opponent turn';
+        elements.status.className = 'status';
+      }
       updateStatus();
     }
   });
 
   Free4TalkClient.on('ready', () => {
     console.log('Free4Talk ready');
-    // If owner, send initial game state
+    // The owner starts the first game; NEW_GAME synchronizes the guest.
     if (Free4TalkClient.isOwner()) {
-      networkManager.sendGameState();
-      clock.start(gameState.game);
+      newGame();
     }
   });
 

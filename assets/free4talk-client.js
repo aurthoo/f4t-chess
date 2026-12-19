@@ -118,6 +118,12 @@ const Free4TalkClient = (function () {
     }
   }
 
+  // Normalize hyphenated event names (e.g. "display-mode") to the
+  // camelCase keys used by the internal callback table.
+  function normalizeEventName(event) {
+    return event.replace(/-([a-z])/g, (_, char) => char.toUpperCase());
+  }
+
   /**
    * Register event listener for Free4Talk messages
    */
@@ -237,14 +243,16 @@ const Free4TalkClient = (function () {
      * Event subscription
      */
     on(event, callback) {
-      const key = `on${event.charAt(0).toUpperCase() + event.slice(1)}`;
+      const normalizedEvent = normalizeEventName(event);
+      const key = `on${normalizedEvent.charAt(0).toUpperCase() + normalizedEvent.slice(1)}`;
       if (callbacks[key]) {
         callbacks[key].push(callback);
       }
     },
 
     off(event, callback) {
-      const key = `on${event.charAt(0).toUpperCase() + event.slice(1)}`;
+      const normalizedEvent = normalizeEventName(event);
+      const key = `on${normalizedEvent.charAt(0).toUpperCase() + normalizedEvent.slice(1)}`;
       if (callbacks[key]) {
         const idx = callbacks[key].indexOf(callback);
         if (idx > -1) callbacks[key].splice(idx, 1);
