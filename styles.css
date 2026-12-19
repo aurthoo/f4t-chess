@@ -317,7 +317,7 @@ body {
 
 #board {
   width: 100%;
-  max-width: 520px;
+  max-width: 600px;
   aspect-ratio: 1;
 }
 
