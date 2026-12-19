@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Free4Talk E2E multiplayer bridge</title>
+  </head>
+  <body>
+    <iframe id="owner" src="http://localhost:6969/index.html" title="owner"></iframe>
+    <iframe id="guest" src="http://localhost:6969/index.html" title="guest"></iframe>
+    <iframe id="spectator" src="http://localhost:6969/index.html" title="spectator"></iframe>
+
+    <script>
+      const ORIGIN = 'http://localhost:6969';
+      const ids = ['owner', 'guest', 'spectator'];
+      const participants = [
+        { id: 'e2e-owner', role: 'OWNER' },
+        { id: 'e2e-guest', role: 'GUEST' },
+        { id: 'e2e-spectator', role: 'SPECTATOR' },
+      ];
+      const wins = {};
+
+      function send(name, cmd, data) {
+        wins[name]?.postMessage({ cmd, data }, ORIGIN);
+      }
+
+      function setup() {
+        send('owner', 'ME', { id: 'e2e-owner', role: 'OWNER' });
+        send('guest', 'ME', { id: 'e2e-guest', role: 'GUEST' });
+        send('spectator', 'ME', { id: 'e2e-spectator', role: 'SPECTATOR' });
+
+        for (const id of ids) {
+          send(id, 'PARTICIPANT_LIST', participants);
+          send(id, 'READY', {});
+        }
+      }
+
+      window.addEventListener('message', (event) => {
+        const source = event.source;
+        let sourceName = null;
+        for (const id of ids) {
+          if (wins[id] === source) {
+            sourceName = id;
+            break;
+          }
+        }
+        if (!sourceName) return;
+
+        const targets =
+          sourceName === 'spectator' ? ['owner', 'guest'] : ['guest', 'spectator'];
+        for (const target of targets) {
+          wins[target]?.postMessage(event.data, ORIGIN);
+        }
+      });
+
+      window.addEventListener('load', () => {
+      // Wait for every iframe window to be ready before injecting the handshake.
+      setTimeout(() => {
+        for (const id of ids) {
+          wins[id] = document.getElementById(id).contentWindow;
+        }
+        setup();
+      }, 1000);
+    });
+    </script>
+  </body>
+</html>
