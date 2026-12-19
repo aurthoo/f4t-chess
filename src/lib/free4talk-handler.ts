@@ -52,8 +52,6 @@ export function setupFree4TalkHandlers(deps: Free4TalkHandlerDeps): void {
     networkManager,
     soundManager,
     elements,
-    moveListManager,
-    undoRedo,
     handleMoveInput,
     updateStatus,
     updateSetupControls,
@@ -64,12 +62,9 @@ export function setupFree4TalkHandlers(deps: Free4TalkHandlerDeps): void {
     persistGame,
     onClockTick,
     onTimeLoss,
-    lastTimeControl,
-    customMinutes,
-    matchController,
   } = deps;
 
-  let hasRestoredGame = false;
+  const hasRestoredGame = false;
   let persistedSnapshot: Snapshot | null = null;
   let pendingNewGame: Record<string, unknown> | null = null;
 
@@ -90,7 +85,6 @@ export function setupFree4TalkHandlers(deps: Free4TalkHandlerDeps): void {
 
   // Set up Free4Talk event handlers
   Free4TalkClient.on('me', async (me: unknown) => {
-    console.log('My info:', me);
     const m = me as Record<string, unknown>;
     // Set color based on role: Owner = White, Guest = Black, Spectator = none.
     const isSpectator = m.role === ROLE.SPECTATOR;
@@ -130,8 +124,7 @@ export function setupFree4TalkHandlers(deps: Free4TalkHandlerDeps): void {
     }
   });
 
-  Free4TalkClient.on('participant-list', ((list: unknown) => {
-    console.log('Participants:', list);
+  Free4TalkClient.on('participant-list', ((_list: unknown) => {
     const isSpectator = Free4TalkClient.isSpectator();
 
     // Guests and spectators need the current position after joining.
@@ -162,7 +155,6 @@ export function setupFree4TalkHandlers(deps: Free4TalkHandlerDeps): void {
   }) as (...args: unknown[]) => void);
 
   Free4TalkClient.on('display-mode', ((mode: unknown) => {
-    console.log('Display mode:', mode);
     const m = mode as string;
 
     if (m === DISPLAY_MODE.MINIMIZED) {
@@ -207,7 +199,6 @@ export function setupFree4TalkHandlers(deps: Free4TalkHandlerDeps): void {
   }) as (...args: unknown[]) => void);
 
   Free4TalkClient.on('ready', (() => {
-    console.log('Free4Talk ready');
     // The owner starts the first game; a restored game is re-announced instead.
     if (Free4TalkClient.isOwner()) {
       if (hasRestoredGame) {

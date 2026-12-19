@@ -1,45 +1,36 @@
 {
   "compilerOptions": {
     "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "outDir": "dist",
-    "declaration": true,
-    "declarationMap": true,
-    "sourceMap": true,
+    "rootDir": "src",
     "strict": true,
-    "esModuleInterop": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedIndexedAccess": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
-    "isolatedModules": true,
-    // "ignoreDeprecations": "6.0",
-    "baseUrl": ".",
-    "rootDir": "src",
+    "esModuleInterop": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
     "paths": {
-      "chess.js": [
-        "src/types/chess.d.ts"
-      ],
-      "cm-chessboard/Chessboard.js": [
-        "src/types/cm-chessboard.d.ts"
-      ],
-      "cm-chessboard/extensions/markers/Markers.js": [
-        "src/types/cm-chessboard.d.ts"
-      ],
+      "chess.js": ["./src/types/chess.d.ts"],
+      "cm-chessboard/Chessboard.js": ["./src/types/cm-chessboard.d.ts"],
+      "cm-chessboard/extensions/markers/Markers.js": ["./src/types/cm-chessboard.d.ts"],
       "cm-chessboard/extensions/promotion-dialog/PromotionDialog.js": [
-        "src/types/cm-chessboard.d.ts"
+        "./src/types/cm-chessboard.d.ts"
       ],
-      "cm-chessboard/extensions/arrows/Arrows.js": [
-        "src/types/cm-chessboard.d.ts"
-      ]
+      "cm-chessboard/extensions/arrows/Arrows.js": ["./src/types/cm-chessboard.d.ts"]
     }
   },
-  "include": [
-    "src/**/*"
-  ],
-  "exclude": [
-    "node_modules",
-    "dist",
-    "test"
-  ]
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "test", "e2e"]
 }

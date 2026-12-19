@@ -25,13 +25,13 @@
 
 ## Review Focus
 
-| Input / Failure Mode | Expected Behavior | Covered In Task |
-|----------------------|-------------------|-----------------|
-| Importmap + CDN deps at runtime | `dist/` modules resolve `chess.js`, `cm-chessboard/...` via importmap | Task 1 (tsconfig paths), Task 15 (E2E verify) |
-| `deps` object passed to 15+ modules | Each module receives only its declared subset; no `any` | Task 2 (Deps interface), Tasks 4-12 (per-module destructuring) |
-| Free4Talk `postMessage` protocol | Message shapes identical; `Free4TalkClient` API unchanged | Task 3 (free4talk-client.ts), Task 15 (E2E verify) |
-| SessionStorage persistence | Snapshot schema unchanged; restore works after migration | Task 5 (persistence.ts), Task 15 (E2E verify) |
-| cm-chessboard extensions (Markers, PromotionDialog, Arrows) | Board initializes with all extensions; move input works | Task 4 (board-ui.ts), Task 15 (E2E verify) |
+| Input / Failure Mode                                        | Expected Behavior                                                     | Covered In Task                                                |
+| ----------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Importmap + CDN deps at runtime                             | `dist/` modules resolve `chess.js`, `cm-chessboard/...` via importmap | Task 1 (tsconfig paths), Task 15 (E2E verify)                  |
+| `deps` object passed to 15+ modules                         | Each module receives only its declared subset; no `any`               | Task 2 (Deps interface), Tasks 4-12 (per-module destructuring) |
+| Free4Talk `postMessage` protocol                            | Message shapes identical; `Free4TalkClient` API unchanged             | Task 3 (free4talk-client.ts), Task 15 (E2E verify)             |
+| SessionStorage persistence                                  | Snapshot schema unchanged; restore works after migration              | Task 5 (persistence.ts), Task 15 (E2E verify)                  |
+| cm-chessboard extensions (Markers, PromotionDialog, Arrows) | Board initializes with all extensions; move input works               | Task 4 (board-ui.ts), Task 15 (E2E verify)                     |
 
 ---
 
@@ -78,12 +78,14 @@ package.json (updated scripts + devDeps)
 ### Task 1: Scaffold TypeScript Config & CDN Declarations
 
 **Files:**
+
 - Create: `tsconfig.json`
 - Create: `src/types/chess.d.ts`
 - Create: `src/types/cm-chessboard.d.ts`
 - Modify: `package.json` (add `typescript`, `build` script, `typecheck` script)
 
 **Interfaces:**
+
 - Produces: `compilerOptions.paths` mapping for CDN bare specifiers; minimal declarations for `chess.js` and `cm-chessboard` + extensions
 
 - [ ] **Step 1.1: Write `tsconfig.json`**
@@ -109,7 +111,9 @@ package.json (updated scripts + devDeps)
       "chess.js": ["src/types/chess.d.ts"],
       "cm-chessboard/Chessboard.js": ["src/types/cm-chessboard.d.ts"],
       "cm-chessboard/extensions/markers/Markers.js": ["src/types/cm-chessboard.d.ts"],
-      "cm-chessboard/extensions/promotion-dialog/PromotionDialog.js": ["src/types/cm-chessboard.d.ts"],
+      "cm-chessboard/extensions/promotion-dialog/PromotionDialog.js": [
+        "src/types/cm-chessboard.d.ts"
+      ],
       "cm-chessboard/extensions/arrows/Arrows.js": ["src/types/cm-chessboard.d.ts"]
     }
   },
@@ -131,10 +135,12 @@ package.json (updated scripts + devDeps)
 ### Task 2: Define `Deps` Interface & Type Exports
 
 **Files:**
+
 - Create: `src/types/deps.ts`
 - Create: `src/types/index.ts` (re-exports)
 
 **Interfaces:**
+
 - Produces: `Deps` (full), `TimeControlSettings`, `CurrentSettings`, `Snapshot`, `NewGameData`, `MoveInputHandler`, `CreateSnapshotFn`, `SaveSnapshotFn`, `LoadSnapshotFn`, `RestoreSnapshotFn`, `ApplyNewGameStateFn`, `Elements` (DOM element map)
 
 - [ ] **Step 2.1: Write `src/types/deps.ts`** — all interfaces from spec §4 (Deps, TimeControlSettings, CurrentSettings, Snapshot, NewGameData, Elements, and function type aliases). Use `import type` for cross-references.
@@ -148,10 +154,12 @@ package.json (updated scripts + devDeps)
 ### Task 3: Migrate `assets/free4talk-client.js` → `src/assets/free4talk-client.ts`
 
 **Files:**
+
 - Create: `src/assets/free4talk-client.ts`
 - Test: existing `test/free4talk-client.test.js` (imports from `dist/` after build)
 
 **Interfaces:**
+
 - Consumes: none (leaf)
 - Produces: `Free4TalkClient` (named export), `COMMAND`, `PROTOCOL`, `DISPLAY_MODE`, `ROLE` constants
 
@@ -166,6 +174,7 @@ package.json (updated scripts + devDeps)
 ### Task 4: Migrate Leaf Modules (No Internal Deps)
 
 **Files (create all in `src/lib/`):**
+
 - `constants.ts`
 - `time-controls.ts`
 - `sound.ts`
@@ -173,6 +182,7 @@ package.json (updated scripts + devDeps)
 - `move-list.ts`
 
 **Interfaces:**
+
 - Each consumes: types from `src/types/` + CDN deps
 - Each produces: same exports as current `.js` files
 
@@ -193,10 +203,12 @@ package.json (updated scripts + devDeps)
 ### Task 5: Migrate Core Domain — `game-state.ts` & `clock.ts`
 
 **Files:**
+
 - Create: `src/lib/game-state.ts`
 - Create: `src/lib/clock.ts`
 
 **Interfaces:**
+
 - Consumes: `chess.js` (Chess), `constants.ts`, `time-controls.ts` (formatTime, getUnlimitedSentinel), types from deps.ts
 - Produces: `GameState` class, `Clock` class — same public APIs
 
@@ -211,10 +223,12 @@ package.json (updated scripts + devDeps)
 ### Task 6: Migrate UI / Board — `board-ui.ts` & `ui-setup.ts`
 
 **Files:**
+
 - Create: `src/lib/board-ui.ts`
 - Create: `src/lib/ui-setup.ts`
 
 **Interfaces:**
+
 - Consumes: `cm-chessboard` types, `constants.ts`, `game-state.ts` (GameStateLike)
 - Produces: `BoardUI` class, UI functions (`cacheElements`, `updateStatus`, `updatePlayerIndicators`, `updateSetupControls`, `updateTurnIndicator`, `showGameOver`, `updateClockDisplay`, `updatePGNFEN`, `updateStatusFull`)
 
@@ -229,10 +243,12 @@ package.json (updated scripts + devDeps)
 ### Task 7: Migrate Network Layer — `network.ts` & `network-callbacks.ts`
 
 **Files:**
+
 - Create: `src/lib/network.ts`
 - Create: `src/lib/network-callbacks.ts`
 
 **Interfaces:**
+
 - Consumes: `Free4TalkClient`, `GameState`, `BoardUI`, `Clock`, `SoundManager`, `Deps` subsets, `constants.ts`
 - Produces: `NetworkManager` class, `createNetworkUICallbacks(deps: DepsSubset)`, `applyRemoteNewGame(deps: DepsSubset, data: NewGameData)`
 
@@ -247,12 +263,14 @@ package.json (updated scripts + devDeps)
 ### Task 8: Migrate Game Logic — `game-management.ts`, `move-handler.ts`, `undo-redo.ts`, `game-restore.ts`
 
 **Files:**
+
 - Create: `src/lib/game-management.ts`
 - Create: `src/lib/move-handler.ts`
 - Create: `src/lib/undo-redo.ts`
 - Create: `src/lib/game-restore.ts`
 
 **Interfaces:**
+
 - Consumes: `Deps` subsets, `chess.js`, `constants.ts`, `time-controls.ts`, `persistence.ts`, `undo-redo.ts` (circular — use `import type`)
 - Produces: All functions exported from current `.js` files
 
@@ -271,9 +289,11 @@ package.json (updated scripts + devDeps)
 ### Task 9: Migrate Clock Management — `clock-management.ts`
 
 **Files:**
+
 - Create: `src/lib/clock-management.ts`
 
 **Interfaces:**
+
 - Consumes: `Deps` subset, `Clock`, `constants.ts`, `time-controls.ts`
 - Produces: `setupClockCallbacks`, `tickClock`, `resetClock`, `addIncrement`, `formatClockDisplay`, `createClockTickHandler`, `createTimeLossHandler`
 
@@ -286,9 +306,11 @@ package.json (updated scripts + devDeps)
 ### Task 10: Migrate Free4Talk Handler — `free4talk-handler.ts`
 
 **Files:**
+
 - Create: `src/lib/free4talk-handler.ts`
 
 **Interfaces:**
+
 - Consumes: Full `Deps` + `onClockTick`, `onTimeLoss`, `loadSnapshot`, `lastTimeControl`, `customMinutes`
 - Produces: `setupFree4TalkHandlers(deps: Free4TalkHandlerDeps)`
 
@@ -301,9 +323,11 @@ package.json (updated scripts + devDeps)
 ### Task 11: Migrate Entry Point — `app.ts`
 
 **Files:**
+
 - Create: `src/app.ts`
 
 **Interfaces:**
+
 - Consumes: All modules, `Free4TalkClient`
 - Produces: `init()` function, exports for testing (`boardUI`, `clock`, `gameState`, `networkManager`, `soundManager`, `newGame`, `init`)
 
@@ -316,9 +340,11 @@ package.json (updated scripts + devDeps)
 ### Task 12: Update `index.html` to Load from `dist/`
 
 **Files:**
+
 - Modify: `index.html` (lines 693-710)
 
 **Interfaces:**
+
 - Consumes: `dist/assets/free4talk-client.js`, `dist/app.js`
 
 - [ ] **Step 12.1: Update script src paths** — change `./assets/free4talk-client.js` → `./dist/assets/free4talk-client.js`, `./app.js` → `./dist/app.js`
@@ -330,6 +356,7 @@ package.json (updated scripts + devDeps)
 ### Task 13: Run Full Test Suite Against `dist/`
 
 **Files:**
+
 - Test: all `test/*.test.js` (unchanged, import from `dist/`)
 
 - [ ] **Step 13.1: Run all tests** — `pnpm run test`
@@ -340,6 +367,7 @@ package.json (updated scripts + devDeps)
 ### Task 14: E2E Verification (Manual Gate)
 
 **Files:**
+
 - None (manual)
 
 - [ ] **Step 14.1: Start dev server** — `npx serve dist -p 3456`
@@ -361,6 +389,7 @@ package.json (updated scripts + devDeps)
 ### Task 15: Commit & Finalize
 
 **Files:**
+
 - All `src/**/*.ts`, `tsconfig.json`, `package.json`, `index.html`, `dist/**/*.js`
 
 - [ ] **Step 15.1: `git add` all new/modified files**

@@ -24,7 +24,7 @@ export interface BoardPiece {
 }
 
 export interface ChessInstance {
-  new(fen?: string): ChessInstance;
+  new (fen?: string): ChessInstance;
   load(fen: string): boolean;
   loadPgn(pgn: string): void;
   reset(): void;

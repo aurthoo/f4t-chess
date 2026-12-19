@@ -25,20 +25,20 @@ a trace proves stable.
 
 ## Measured Results
 
-| Metric | Result | Notes |
-| --- | --- | --- |
-| Clock cadence | Not measured; production unavailable | Local harness DOM snapshots target 250 ms |
-| Payload delivery jitter | Not measured; production unavailable | |
-| Responsive threshold | Not established | |
-| Paused threshold | Not established | |
-| Normal move captured | Harness run dependent | |
-| Authority loss/reconnect captured | Harness run dependent | |
+| Metric                            | Result                               | Notes                                     |
+| --------------------------------- | ------------------------------------ | ----------------------------------------- |
+| Clock cadence                     | Not measured; production unavailable | Local harness DOM snapshots target 250 ms |
+| Payload delivery jitter           | Not measured; production unavailable |                                           |
+| Responsive threshold              | Not established                      |                                           |
+| Paused threshold                  | Not established                      |                                           |
+| Normal move captured              | Harness run dependent                |                                           |
+| Authority loss/reconnect captured | Harness run dependent                |                                           |
 
 ## Timeout Candidates
 
-| Timestamp / trace entry | Candidate source | Evidence | Conclusion |
-| --- | --- | --- | --- |
-|  | owner clock / guest clock / `gameState.checkTimeLoss()` |  |  |
+| Timestamp / trace entry | Candidate source                                        | Evidence | Conclusion |
+| ----------------------- | ------------------------------------------------------- | -------- | ---------- |
+|                         | owner clock / guest clock / `gameState.checkTimeLoss()` |          |            |
 
 ## Production Hardware Availability
 

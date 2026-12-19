@@ -9,7 +9,7 @@
  * and GameState.applyOpponentMove, so no network-layer changes are needed.
  */
 
-import type { GameStateLike, ChessMove, SnapshotMove } from '../types/deps.js';
+import type { GameStateLike, SnapshotMove } from '../types/deps.js';
 
 interface UndoRedoOptions {
   maxDepth?: number;

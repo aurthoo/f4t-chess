@@ -8,7 +8,10 @@ const harness = readFileSync('e2e/multiplayer.html', 'utf8');
 
 test('Task10 round3 lobby exposes and wires challenge decline', () => {
   assert.match(index, /id="declineChallengeBtn"/);
-  assert.match(app, /declineChallengeBtn[\s\S]*matchController\.declineChallenge\(matchController\.matchId, matchController\.localId\)/);
+  assert.match(
+    app,
+    /declineChallengeBtn[\s\S]*matchController\.declineChallenge\(matchController\.matchId, matchController\.localId\)/,
+  );
 });
 
 test('Task10 round3 decline E2E uses guest control and reconnect requires snapshot match', () => {

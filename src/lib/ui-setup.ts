@@ -1,8 +1,7 @@
 /** UI setup functions - DOM element caching, status updates, and UI helpers */
 
-import { COLOR, resultForWinner } from './constants.js';
-import { formatTime } from './time-controls.js';
-import type { Elements, Deps } from '../types/deps.js';
+import { COLOR } from './constants.js';
+import type { Elements } from '../types/deps.js';
 
 /** Cache references to all DOM elements used by the app. */
 export function cacheElements(elements: Elements): void {

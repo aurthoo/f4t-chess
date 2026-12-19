@@ -27,7 +27,7 @@ test('broadcast challenge followed by two accepts locks exactly one opponent', (
     localId: 'owner',
     localRole: 'OWNER',
     participants,
-    send: envelope => sent.push(envelope),
+    send: (envelope) => sent.push(envelope),
   });
   const match = owner.offerChallenge({ timeControl: '5+0' });
   assert.equal(owner.getState(), MATCH_STATES.CHALLENGE_SENT);
@@ -45,10 +45,13 @@ test('guest challenge receive, decline, cancel, and lifecycle transitions', () =
     localId: 'guest',
     localRole: 'GUEST',
     participants,
-    send: envelope => sent.push(envelope),
+    send: (envelope) => sent.push(envelope),
   });
   guest.handleEnvelope({
-    matchId: 'match-1', senderId: 'owner', type: 'MATCH_CHALLENGE', payload: { settings: {} },
+    matchId: 'match-1',
+    senderId: 'owner',
+    type: 'MATCH_CHALLENGE',
+    payload: { settings: {} },
   });
   assert.equal(guest.getState(), MATCH_STATES.CHALLENGE_RECEIVED);
   guest.acceptChallenge('match-1', 'guest');
@@ -63,7 +66,9 @@ test('only OWNER/GUEST participants are eligible', () => {
   const owner = new MatchController({ localId: 'owner', localRole: 'OWNER', participants });
   assert.deepEqual(owner.eligibleOpponentIds(), ['guest']);
   const spectator = new MatchController({
-    localId: 'spectator', localRole: 'SPECTATOR', participants,
+    localId: 'spectator',
+    localRole: 'SPECTATOR',
+    participants,
   });
   assert.equal(spectator.offerChallenge({}), null);
 });
@@ -74,17 +79,20 @@ test('emitted envelopes are valid and broadcast guest challenges reach the owner
     localId: 'owner',
     localRole: 'OWNER',
     participants,
-    send: envelope => emitted.push(envelope),
+    send: (envelope) => emitted.push(envelope),
   });
-  assert.equal(owner.handleEnvelope({
-    matchId: 'guest-match',
-    matchVersion: '1',
-    protocolVersion: '1',
-    senderId: 'guest',
-    seq: 1,
-    type: 'MATCH_CHALLENGE',
-    payload: { settings: {} },
-  }), true);
+  assert.equal(
+    owner.handleEnvelope({
+      matchId: 'guest-match',
+      matchVersion: '1',
+      protocolVersion: '1',
+      senderId: 'guest',
+      seq: 1,
+      type: 'MATCH_CHALLENGE',
+      payload: { settings: {} },
+    }),
+    true,
+  );
   assert.equal(owner.getState(), MATCH_STATES.CHALLENGE_RECEIVED);
   assert.equal(owner.acceptChallenge('guest-match', 'guest'), true);
   assert.equal(validateMatchEnvelope(emitted.at(-1), { matchId: 'guest-match' }).valid, true);
@@ -93,19 +101,25 @@ test('emitted envelopes are valid and broadcast guest challenges reach the owner
 test('broadcast accepts lock one opponent and ignore subsequent accepts', () => {
   const owner = new MatchController({ localId: 'owner', localRole: 'OWNER', participants });
   const match = owner.offerChallenge({});
-  assert.equal(owner.handleEnvelope({
-    matchId: match.matchId,
-    senderId: 'guest',
-    type: 'MATCH_ACCEPT',
-    payload: { participantId: 'guest' },
-  }), true);
+  assert.equal(
+    owner.handleEnvelope({
+      matchId: match.matchId,
+      senderId: 'guest',
+      type: 'MATCH_ACCEPT',
+      payload: { participantId: 'guest' },
+    }),
+    true,
+  );
   assert.equal(owner.opponentId, 'guest');
-  assert.equal(owner.handleEnvelope({
-    matchId: match.matchId,
-    senderId: 'guest',
-    type: 'MATCH_ACCEPT',
-    payload: { participantId: 'guest' },
-  }), false);
+  assert.equal(
+    owner.handleEnvelope({
+      matchId: match.matchId,
+      senderId: 'guest',
+      type: 'MATCH_ACCEPT',
+      payload: { participantId: 'guest' },
+    }),
+    false,
+  );
 });
 
 test('broadcast challenge accepts from exactly one of two eligible guests', () => {
@@ -119,7 +133,7 @@ test('broadcast challenge accepts from exactly one of two eligible guests', () =
     localId: 'owner',
     localRole: 'OWNER',
     participants: roster,
-    send: envelope => ownerSent.push(envelope),
+    send: (envelope) => ownerSent.push(envelope),
   });
   const match = owner.offerChallenge({ timeControl: '5+0' });
   const challenge = ownerSent.at(-1);
@@ -129,7 +143,7 @@ test('broadcast challenge accepts from exactly one of two eligible guests', () =
     localId: 'guest-a',
     localRole: 'GUEST',
     participants: roster,
-    send: envelope => guestASent.push(envelope),
+    send: (envelope) => guestASent.push(envelope),
   });
   assert.equal(guestA.handleEnvelope(challenge), true);
   assert.equal(guestA.acceptChallenge(match.matchId, 'guest-a'), true);
@@ -139,7 +153,7 @@ test('broadcast challenge accepts from exactly one of two eligible guests', () =
     localId: 'guest-b',
     localRole: 'GUEST',
     participants: roster,
-    send: envelope => guestBSent.push(envelope),
+    send: (envelope) => guestBSent.push(envelope),
   });
   assert.equal(guestB.handleEnvelope(challenge), true);
   assert.equal(guestB.acceptChallenge(match.matchId, 'guest-b'), true);

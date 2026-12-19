@@ -1,6 +1,6 @@
 /** Sound effects management */
 
-import { ChessMove } from '../types/deps.js';
+import type { ChessMove } from '../types/deps.js';
 
 class SoundManager {
   sounds: Record<string, HTMLAudioElement>;

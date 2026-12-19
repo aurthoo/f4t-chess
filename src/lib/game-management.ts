@@ -5,14 +5,6 @@
  * the network layer (e.g. sendNewGame broadcast).
  */
 
-import { Chess } from 'chess.js';
-import { COLOR, colorFromTurn } from './constants.js';
-import {
-  readTimeControlSettings,
-  parseTimeControl,
-  formatTime,
-  getUnlimitedSentinel,
-} from './time-controls.js';
 import type {
   Deps,
   GameStateLike,
@@ -22,10 +14,8 @@ import type {
   MoveListManagerLike,
   UndoRedoLike,
   Elements,
-  NewGameData,
   CurrentSettings,
   TimeControlSettings,
-  Snapshot,
 } from '../types/deps.js';
 
 interface GameManagementDeps {

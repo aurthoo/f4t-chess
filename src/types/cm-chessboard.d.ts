@@ -30,7 +30,7 @@ export interface ChessboardExtension {
 }
 
 export interface ExtensionClass {
-  new(board: Chessboard, props?: Record<string, unknown>): ExtensionInstance;
+  new (board: Chessboard, props?: Record<string, unknown>): ExtensionInstance;
 }
 
 export interface ExtensionInstance {
@@ -38,7 +38,7 @@ export interface ExtensionInstance {
 }
 
 export interface Chessboard {
-  new(container: HTMLElement, options: ChessboardOptions): Chessboard;
+  new (container: HTMLElement, options: ChessboardOptions): Chessboard;
   setPosition(position: Position | 'start', animate?: boolean): void;
   getPosition(): Position;
   setOrientation(orientation: Color): void;
@@ -64,10 +64,7 @@ export interface MoveInputEvent {
 }
 
 export type InputEventType =
-  | 'moveInputStarted'
-  | 'validateMoveInput'
-  | 'moveInputCanceled'
-  | 'moveInputFinished';
+  'moveInputStarted' | 'validateMoveInput' | 'moveInputCanceled' | 'moveInputFinished';
 
 export const COLOR: { white: 'white'; black: 'black' };
 export const FEN: { start: Position; empty: Position };
@@ -94,7 +91,20 @@ export interface Arrows extends ExtensionInstance {
   removeArrows(): void;
 }
 
-export const Markers: { new(board: Chessboard, props?: { autoMarkers?: Array<{ type: MarkerType; square: string; color?: string }> | null }): Markers };
-export const PromotionDialog: { new(board: Chessboard, props?: Record<string, unknown>): PromotionDialog };
-export const Arrows: { new(board: Chessboard, props?: Record<string, unknown>): Arrows };
-export const MARKER_TYPE: { square: 'square'; circle: 'circle'; frame: 'frame'; dot: 'dot'; circleDanger: 'circleDanger' };
+export const Markers: {
+  new (
+    board: Chessboard,
+    props?: { autoMarkers?: Array<{ type: MarkerType; square: string; color?: string }> | null },
+  ): Markers;
+};
+export const PromotionDialog: {
+  new (board: Chessboard, props?: Record<string, unknown>): PromotionDialog;
+};
+export const Arrows: { new (board: Chessboard, props?: Record<string, unknown>): Arrows };
+export const MARKER_TYPE: {
+  square: 'square';
+  circle: 'circle';
+  frame: 'frame';
+  dot: 'dot';
+  circleDanger: 'circleDanger';
+};

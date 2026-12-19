@@ -3,7 +3,7 @@
 import { Free4TalkClient } from './free4talk-client.js';
 import { CHESS_MSG, COLOR, resultForWinner } from './constants.js';
 import { isMatchEnvelope, validateMatchEnvelope, createMatchEnvelope, MATCH_KINDS } from './match-protocol.js';
-import type { NetworkManagerLike, Deps, GameStateLike, ClockLike, BoardUILike, SoundManagerLike, NetworkUICallbacks, NewGameData } from '../types/deps.js';
+import type { NetworkManagerLike, GameStateLike, ClockLike, BoardUILike, SoundManagerLike, NetworkUICallbacks, NewGameData } from '../types/deps.js';
 
 interface MatchContext {
   active?: boolean;
@@ -120,7 +120,7 @@ class NetworkManager implements NetworkManagerLike {
     if (!move) return false;
     this.gameState.incrementSequence();
     this.sendStateSnapshot(this.matchContext.matchState);
-    (this.boardUI as any).projectPosition(this.gameState.getFEN(), { from: move.from, to: move.to }, { animate: true });
+    this.boardUI.projectPosition(this.gameState.getFEN(), { from: move.from, to: move.to }, { animate: true });
     return true;
   }
 
@@ -135,7 +135,7 @@ class NetworkManager implements NetworkManagerLike {
     }
     if (sequence === null) return false;
     if (!this.gameState.applyMatchSnapshot(data)) return false;
-    (this.boardUI as any).projectPosition(this.gameState.getFEN(), null);
+    this.boardUI.projectPosition(this.gameState.getFEN(), null);
     if (this.uiCallbacks.onStateLoad) this.uiCallbacks.onStateLoad();
     if (this.matchContext.active) this.sendAck(sequence);
     return true;
@@ -446,7 +446,7 @@ class NetworkManager implements NetworkManagerLike {
     }
     const history = this.gameState.getHistory({ verbose: true });
     const lastMove = history.length > 0 ? history[history.length - 1] : null;
-    (this.boardUI as any).projectPosition(canonicalFen, lastMove
+    this.boardUI.projectPosition(canonicalFen, lastMove
       ? { from: lastMove.from, to: lastMove.to }
       : null);
 
@@ -470,7 +470,7 @@ class NetworkManager implements NetworkManagerLike {
       this.boardUI.disableMoveInput();
       this.clock.pause();
     } else if (!this.clock.isArmed() && !this.gameState.gameOver) {
-      this.clock.start(this.gameState.game as any);
+      this.clock.start(this.gameState.game);
     }
 
     if (this.uiCallbacks.onStateLoad) {
@@ -556,7 +556,7 @@ class NetworkManager implements NetworkManagerLike {
       return false;
     }
 
-    (this.boardUI as any).projectPosition(canonicalFen, { from: move.from, to: move.to }, { animate: true });
+    this.boardUI.projectPosition(canonicalFen, { from: move.from, to: move.to }, { animate: true });
 
     // Play sound
     this.soundManager.playMoveSound(move);
@@ -602,14 +602,12 @@ class NetworkManager implements NetworkManagerLike {
     this.clock.stop();
     this.boardUI.disableMoveInput();
 
-    let message = '';
-    if (data.result === '1-0') {
-      message = `White wins by ${data.reason}!`;
-    } else if (data.result === '0-1') {
-      message = `Black wins by ${data.reason}!`;
-    } else {
-      message = `Draw by ${data.reason}!`;
-    }
+    const message =
+      data.result === '1-0'
+        ? `White wins by ${data.reason}!`
+        : data.result === '0-1'
+          ? `Black wins by ${data.reason}!`
+          : `Draw by ${data.reason}!`;
 
     if (this.uiCallbacks.onGameOver) {
       this.uiCallbacks.onGameOver(message, data.result as string, data.reason as string);
@@ -617,7 +615,7 @@ class NetworkManager implements NetworkManagerLike {
   }
 
   /** Handle draw offer from opponent */
-  handleDrawOffer(from: string): void {
+  handleDrawOffer(_from: string): void {
     this.gameState.pendingDrawOffer = true;
     if (this.uiCallbacks.onDrawOfferReceived) {
       this.uiCallbacks.onDrawOfferReceived();

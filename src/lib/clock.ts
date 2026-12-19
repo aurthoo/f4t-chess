@@ -199,10 +199,10 @@ export function formatTime(seconds: number): string {
 export function parseTimeControl(timeControl: string): { base: number; increment: number } | null {
   if (timeControl === 'custom' || timeControl === 'unlimited') return null;
 
-  const parts = timeControl.split('+');
-  if (parts.length === 2) {
-    const baseMinutes = parseInt(parts[0], 10);
-    const increment = parseInt(parts[1], 10);
+  const [basePart, incrementPart] = timeControl.split('+');
+  if (basePart !== undefined && incrementPart !== undefined) {
+    const baseMinutes = parseInt(basePart, 10);
+    const increment = parseInt(incrementPart, 10);
     if (!isNaN(baseMinutes) && !isNaN(increment)) {
       return {
         base: baseMinutes * 60,

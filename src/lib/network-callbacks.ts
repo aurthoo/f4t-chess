@@ -48,11 +48,9 @@ export function createNetworkUICallbacks(deps: {
   onResign: (winner: string) => void;
 } {
   const {
-    gameState,
     boardUI,
     clock,
     elements,
-    soundManager,
     moveListManager,
     updateStatus,
     updateSetupControls,
@@ -69,7 +67,7 @@ export function createNetworkUICallbacks(deps: {
       moveListManager.render();
       persistGame();
     },
-    onMoveApplied: (move: ChessMove) => {
+    onMoveApplied: () => {
       updateStatus();
       moveListManager.render();
       persistGame();
@@ -122,7 +120,7 @@ export function createNetworkUICallbacks(deps: {
       updateSetupControls();
       persistGame(resultForWinner(winner), 'resignation');
     },
-    onClockState: (white: number, black: number, paused?: boolean) => {
+    onClockState: (white: number, black: number) => {
       if (elements.clockWhite) elements.clockWhite.textContent = formatTime(white);
       if (elements.clockBlack) elements.clockBlack.textContent = formatTime(black);
     },
@@ -166,7 +164,7 @@ export function applyRemoteNewGame(deps: {
   resetGameState: (config: NewGameData, announce?: boolean) => void;
   customMinutes: number | null;
 }, data: NewGameData): void {
-  const { elements, resetGameState, customMinutes } = deps;
+  const { elements, resetGameState } = deps;
 
   if (
     data.variant &&

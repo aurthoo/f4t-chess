@@ -89,7 +89,7 @@ interface Callbacks {
 }
 
 // Internal state
-let state: State = {
+const state: State = {
   me: { id: '', role: ROLE.SPECTATOR },
   participantList: [],
   displayMode: DISPLAY_MODE.NORMAL,

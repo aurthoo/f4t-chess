@@ -3,46 +3,44 @@
  * Main entry point - wires together all modules
  */
 
-import { Free4TalkClient } from './lib/free4talk-client.js';
 import { BoardUI } from './lib/board-ui.js';
+import { createClockTickHandler, createTimeLossHandler } from './lib/clock-management.js';
 import { Clock } from './lib/clock.js';
-import { COLOR } from './lib/constants.js';
+import { Free4TalkClient } from './lib/free4talk-client.js';
+import { setupFree4TalkHandlers } from './lib/free4talk-handler.js';
+import {
+  acceptDraw,
+  applyNewGameState as applyNewGameStateFn,
+  cancelDrawOffer,
+  currentSettings,
+  exportPGN,
+  newGame,
+  offerDraw,
+  persistGame,
+  redoMove,
+  resign,
+  undoMove,
+} from './lib/game-management.js';
+import { restorePersistedGame } from './lib/game-restore.js';
 import { GameState } from './lib/game-state.js';
+import { MATCH_STATES, MatchController } from './lib/match-controller.js';
+import { isMatchEnvelope } from './lib/match-protocol.js';
+import { createMoveInputHandler } from './lib/move-handler.js';
 import { MoveListManager } from './lib/move-list.js';
-import { UndoRedo } from './lib/undo-redo.js';
+import { applyRemoteNewGame, createNetworkUICallbacks } from './lib/network-callbacks.js';
 import { NetworkManager } from './lib/network.js';
 import {
-  loadSnapshot,
   createSnapshot,
-  saveSnapshot,
-  restoreSnapshot,
   isRecoverableAuthoritySnapshot,
+  loadSnapshot,
   reconcileAuthorityPresence,
+  restoreSnapshot,
+  saveSnapshot,
 } from './lib/persistence.js';
 import { soundManager } from './lib/sound.js';
 import { formatTime, readTimeControlSettings } from './lib/time-controls.js';
-import { cacheElements, updateStatus, updateSetupControls } from './lib/ui-setup.js';
-import { createClockTickHandler, createTimeLossHandler } from './lib/clock-management.js';
-import {
-  applyNewGameState as applyNewGameStateFn,
-  newGame,
-  offerDraw,
-  cancelDrawOffer,
-  acceptDraw,
-  resign,
-  undoMove,
-  redoMove,
-  exportPGN,
-  currentSettings,
-  persistGame,
-  resetGameState,
-} from './lib/game-management.js';
-import { createMoveInputHandler } from './lib/move-handler.js';
-import { setupFree4TalkHandlers } from './lib/free4talk-handler.js';
-import { restorePersistedGame } from './lib/game-restore.js';
-import { createNetworkUICallbacks, applyRemoteNewGame } from './lib/network-callbacks.js';
-import { MatchController, MATCH_STATES } from './lib/match-controller.js';
-import { isMatchEnvelope } from './lib/match-protocol.js';
+import { cacheElements, updateSetupControls, updateStatus } from './lib/ui-setup.js';
+import { UndoRedo } from './lib/undo-redo.js';
 import type { Deps, Elements, NewGameData, Snapshot } from './types/deps.js';
 
 // DOM elements cache
@@ -52,21 +50,21 @@ const elements: Elements = {
   moveListPanel: document.getElementById('move-list-panel') as HTMLElement,
   status: document.getElementById('status') as HTMLElement,
   clockWhite: document.getElementById('clockWhite') as HTMLElement,
-    clockBlack: document.getElementById('clockBlack') as HTMLElement,
-    drawBtn: document.getElementById('drawBtn') as HTMLButtonElement,
-    resignBtn: document.getElementById('resignBtn') as HTMLButtonElement,
-    undoBtn: document.getElementById('undoBtn') as HTMLButtonElement,
-    redoBtn: document.getElementById('redoBtn') as HTMLButtonElement,
-    newGameBtn: document.getElementById('newGameBtn') as HTMLButtonElement,
-    rematchBtn: document.getElementById('rematchBtn') as HTMLButtonElement,
-    pgnExportBtn: document.getElementById('pgnExportBtn') as HTMLButtonElement,
-    timeControl: document.getElementById('timeControl') as HTMLSelectElement,
-    chessVariant: document.getElementById('chessVariant') as HTMLSelectElement,
-    turn: document.getElementById('turn') as HTMLElement,
-    pgn: document.getElementById('pgn') as HTMLElement,
-    fen: document.getElementById('fen') as HTMLElement,
-    playerId: document.getElementById('player-id') ?? undefined,
-    appVersion: document.getElementById('app-version') as HTMLElement,
+  clockBlack: document.getElementById('clockBlack') as HTMLElement,
+  drawBtn: document.getElementById('drawBtn') as HTMLButtonElement,
+  resignBtn: document.getElementById('resignBtn') as HTMLButtonElement,
+  undoBtn: document.getElementById('undoBtn') as HTMLButtonElement,
+  redoBtn: document.getElementById('redoBtn') as HTMLButtonElement,
+  newGameBtn: document.getElementById('newGameBtn') as HTMLButtonElement,
+  rematchBtn: document.getElementById('rematchBtn') as HTMLButtonElement,
+  pgnExportBtn: document.getElementById('pgnExportBtn') as HTMLButtonElement,
+  timeControl: document.getElementById('timeControl') as HTMLSelectElement,
+  chessVariant: document.getElementById('chessVariant') as HTMLSelectElement,
+  turn: document.getElementById('turn') as HTMLElement,
+  pgn: document.getElementById('pgn') as HTMLElement,
+  fen: document.getElementById('fen') as HTMLElement,
+  playerId: document.getElementById('player-id') ?? undefined,
+  appVersion: document.getElementById('app-version') as HTMLElement,
 };
 
 // Core modules
@@ -78,36 +76,30 @@ const matchController = new MatchController({
   send: (envelope) =>
     Free4TalkClient.broadcast(envelope, { protocol: Free4TalkClient.PROTOCOL.TCP }),
 });
-boardUI.setMoveInputGuard(() =>
-  matchController.getState() === MATCH_STATES.STARTED && gameState.canMove()
+boardUI.setMoveInputGuard(
+  () => matchController.getState() === MATCH_STATES.STARTED && gameState.canMove(),
 );
 
 const moveListManager = new MoveListManager(
   null, // will be set after DOM ready
   null,
-  gameState
+  gameState,
 );
 
 // Network manager - callbacks will be set after creation
-const networkManager = new NetworkManager(
-  gameState,
-  boardUI,
-  clock,
-  soundManager,
-  {
-    onStateLoad: () => {},
-    onMoveApplied: () => {},
-    onGameOver: () => {},
-    onDrawOfferReceived: () => {},
-    onDrawResponse: () => {},
-    onOpponentResign: () => {},
-    onClockState: () => {},
-    onNewGame: () => {},
-    onDrawOffer: () => {},
-    onDrawCancel: () => {},
-    onResign: () => {},
-  }
-);
+const networkManager = new NetworkManager(gameState, boardUI, clock, soundManager, {
+  onStateLoad: () => {},
+  onMoveApplied: () => {},
+  onGameOver: () => {},
+  onDrawOfferReceived: () => {},
+  onDrawResponse: () => {},
+  onOpponentResign: () => {},
+  onClockState: () => {},
+  onNewGame: () => {},
+  onDrawOffer: () => {},
+  onDrawCancel: () => {},
+  onResign: () => {},
+});
 
 // Create handler functions with dependencies
 const deps: Deps = {
@@ -143,7 +135,7 @@ const deps: Deps = {
       clock.isArmed() && !gameState.gameOver,
       gameState.gameOver,
       undoRedo.canUndo(),
-      undoRedo.canRedo()
+      undoRedo.canRedo(),
     ),
 
   // Game management functions
@@ -170,11 +162,11 @@ const deps: Deps = {
     const restored = restorePersistedGame(deps, snapshot);
     if (restored) {
       const history = gameState.getHistory({ verbose: true });
-      const lastMove =
-        history.length > 0 ? history[history.length - 1] : null;
-      boardUI.projectPosition(gameState.getFEN(), lastMove
-        ? { from: lastMove.from, to: lastMove.to }
-        : null);
+      const lastMove = history.length > 0 ? history[history.length - 1] : null;
+      boardUI.projectPosition(
+        gameState.getFEN(),
+        lastMove ? { from: lastMove.from, to: lastMove.to } : null,
+      );
     }
     return restored;
   },
@@ -226,13 +218,9 @@ function updateMatchUI(): void {
     snapshot.opponentId
   ) {
     const ownerId =
-      matchController.localRole === 'OWNER'
-        ? matchController.localId
-        : snapshot.opponentId;
+      matchController.localRole === 'OWNER' ? matchController.localId : snapshot.opponentId;
     const guestId =
-      matchController.localRole === 'GUEST'
-        ? matchController.localId
-        : snapshot.opponentId;
+      matchController.localRole === 'GUEST' ? matchController.localId : snapshot.opponentId;
     networkManager.setMatchContext({
       active: true,
       matchId: snapshot.matchId,
@@ -261,14 +249,12 @@ function updateMatchUI(): void {
       [MATCH_STATES.PAUSED]: 'Match paused.',
       [MATCH_STATES.FINISHED]: 'Match finished.',
     };
-    matchStatus.textContent = copy[snapshot.state] ?? copy[MATCH_STATES.LOBBY];
+    const fallback = copy[MATCH_STATES.LOBBY] ?? 'Lobby';
+    matchStatus.textContent = copy[snapshot.state] ?? fallback;
   }
-  if (challengeBtn)
-    challengeBtn.disabled = snapshot.state !== MATCH_STATES.LOBBY;
-  if (acceptBtn)
-    acceptBtn.disabled = snapshot.state !== MATCH_STATES.CHALLENGE_RECEIVED;
-  if (declineBtn)
-    declineBtn.disabled = snapshot.state !== MATCH_STATES.CHALLENGE_RECEIVED;
+  if (challengeBtn) challengeBtn.disabled = snapshot.state !== MATCH_STATES.LOBBY;
+  if (acceptBtn) acceptBtn.disabled = snapshot.state !== MATCH_STATES.CHALLENGE_RECEIVED;
+  if (declineBtn) declineBtn.disabled = snapshot.state !== MATCH_STATES.CHALLENGE_RECEIVED;
   if (cancelBtn)
     cancelBtn.disabled = ![
       MATCH_STATES.CHALLENGE_SENT,
@@ -277,8 +263,7 @@ function updateMatchUI(): void {
     ].some((s) => s === snapshot.state);
   if (startBtn)
     startBtn.disabled =
-      snapshot.state !== MATCH_STATES.START_PENDING ||
-      matchController.localRole !== 'OWNER';
+      snapshot.state !== MATCH_STATES.START_PENDING || matchController.localRole !== 'OWNER';
 
   if (snapshot.state === MATCH_STATES.STARTED) boardUI.enableMoveInput();
   else boardUI.disableMoveInput();
@@ -319,9 +304,7 @@ async function init(): Promise<void> {
     matchController.setParticipants(parts);
     const authorityPresent = parts.some(
       (participant) =>
-        participant &&
-        typeof participant === 'object' &&
-        participant.role === 'OWNER'
+        participant && typeof participant === 'object' && participant.role === 'OWNER',
     );
     const persistedMatchSnapshot = loadSnapshot(sessionStorage);
     if (
@@ -337,10 +320,7 @@ async function init(): Promise<void> {
       matchController.opponentId = opponent ? opponent.id : null;
       matchController.state = MATCH_STATES.STARTED;
       clock.resume();
-    } else if (
-      matchController.getState() === MATCH_STATES.STARTED &&
-      !authorityPresent
-    ) {
+    } else if (matchController.getState() === MATCH_STATES.STARTED && !authorityPresent) {
       matchController.state = MATCH_STATES.PAUSED;
       clock.pause();
       deps.persistGame();
@@ -407,10 +387,7 @@ async function init(): Promise<void> {
   if (declineBtn) {
     declineBtn.onclick = () => {
       if (matchController.matchId) {
-        matchController.declineChallenge(
-          matchController.matchId,
-          matchController.localId
-        );
+        matchController.declineChallenge(matchController.matchId, matchController.localId);
       }
       updateMatchUI();
     };
@@ -435,14 +412,12 @@ async function init(): Promise<void> {
     if (selected === 'custom') {
       const minutes = prompt('Enter minutes per player:');
       if (minutes === null) {
-        elements.timeControl.value =
-          deps.lastTimeControl ?? '1+0';
+        elements.timeControl.value = deps.lastTimeControl ?? '1+0';
         return;
       }
       const parsedMinutes = parseInt(minutes, 10);
       if (!Number.isFinite(parsedMinutes) || parsedMinutes <= 0) {
-        elements.timeControl.value =
-          deps.lastTimeControl ?? '1+0';
+        elements.timeControl.value = deps.lastTimeControl ?? '1+0';
         return;
       }
       deps.customMinutes = parsedMinutes;
@@ -474,13 +449,4 @@ async function init(): Promise<void> {
 init();
 
 // Export for testing
-export {
-  boardUI,
-  clock,
-  gameState,
-  init,
-  networkManager,
-  matchController,
-  newGame,
-  soundManager,
-};
+export { boardUI, clock, gameState, init, matchController, networkManager, newGame, soundManager };

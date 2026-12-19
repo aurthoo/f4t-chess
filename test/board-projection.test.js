@@ -29,7 +29,9 @@ test('projectPosition waits for position update before clearing and reapplies ma
   const boardUI = new BoardUI();
   boardUI.markerType = { frame: 'frame', circleDanger: 'circleDanger' };
   let resolvePosition;
-  const positionPending = new Promise(resolve => { resolvePosition = resolve; });
+  const positionPending = new Promise((resolve) => {
+    resolvePosition = resolve;
+  });
   boardUI.board = {
     setPosition: (fen, animate) => {
       calls.push(['position', fen, animate]);
@@ -40,7 +42,7 @@ test('projectPosition waits for position update before clearing and reapplies ma
   };
 
   const projection = boardUI.projectPosition('canonical-fen', { from: 'e2', to: 'e4' });
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(calls, [['position', 'canonical-fen', false]]);
   resolvePosition();
   await projection;
@@ -62,21 +64,24 @@ test('concurrent projections are serialized and latest-wins', async () => {
   boardUI.board = {
     setPosition(fen) {
       calls.push(['position', fen]);
-      return new Promise(resolve => resolvers.set(fen, resolve));
+      return new Promise((resolve) => resolvers.set(fen, resolve));
     },
     removeMarkers: () => calls.push(['clear']),
     addMarker: (type, square) => calls.push(['marker', type, square]),
   };
 
   const oldest = boardUI.projectPosition('old-fen', { from: 'a2', to: 'a4' });
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(calls, [['position', 'old-fen']]);
   const latest = boardUI.projectPosition('latest-fen', { from: 'e2', to: 'e4' });
 
   resolvers.get('old-fen')();
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
 
-  assert.deepEqual(calls, [['position', 'old-fen'], ['position', 'latest-fen']]);
+  assert.deepEqual(calls, [
+    ['position', 'old-fen'],
+    ['position', 'latest-fen'],
+  ]);
   resolvers.get('latest-fen')();
   await Promise.all([oldest, latest]);
 
@@ -88,7 +93,6 @@ test('concurrent projections are serialized and latest-wins', async () => {
     ['marker', 'frame', 'e4'],
   ]);
 });
-
 
 test('opponent MOVE projects payload canonical FEN and e2-e4 position', async () => {
   globalThis.window = {
@@ -154,7 +158,9 @@ test('opponent MOVE rejects stale, duplicate, and mismatched canonical state', a
   gameState.myColor = COLOR.black;
   let projections = 0;
   const boardUI = {
-    projectPosition: () => { projections += 1; },
+    projectPosition: () => {
+      projections += 1;
+    },
   };
   const clock = {
     addIncrement: () => {},
@@ -184,7 +190,9 @@ test('GAME_STATE ignores stale sequences', async () => {
   const gameState = {
     chessVariant: 'standard',
     getAcknowledgedSequence: () => 7,
-    loadFEN: () => { loads += 1; },
+    loadFEN: () => {
+      loads += 1;
+    },
   };
   const network = new NetworkManager(gameState, {}, { isArmed: () => false }, {}, {});
 

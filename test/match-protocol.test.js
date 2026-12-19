@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { createMatchEnvelope, validateMatchEnvelope, nextMatchSequence } = await import('../lib/match-protocol.js');
+const { createMatchEnvelope, validateMatchEnvelope, nextMatchSequence } =
+  await import('../lib/match-protocol.js');
 
 const envelopeContext = (overrides = {}) => ({
   matchId: 'match-1',
@@ -14,7 +15,10 @@ const envelopeContext = (overrides = {}) => ({
 
 test('creates and validates a valid match envelope', () => {
   const envelope = createMatchEnvelope('alice', 'match-1', 1, 'MOVE', { from: 'e2', to: 'e4' });
-  assert.deepEqual(validateMatchEnvelope(envelope, envelopeContext()), { valid: true, reason: null });
+  assert.deepEqual(validateMatchEnvelope(envelope, envelopeContext()), {
+    valid: true,
+    reason: null,
+  });
 });
 
 test('rejects wrong sender', () => {
@@ -30,12 +34,19 @@ test('rejects wrong match', () => {
 
 test('rejects stale sequence', () => {
   const envelope = createMatchEnvelope('alice', 'match-1', 2, 'MOVE', { from: 'e2', to: 'e4' });
-  assert.equal(validateMatchEnvelope(envelope, envelopeContext({ lastSequence: 3 })).reason, 'stale sequence');
+  assert.equal(
+    validateMatchEnvelope(envelope, envelopeContext({ lastSequence: 3 })).reason,
+    'stale sequence',
+  );
 });
 
 test('rejects duplicate sequence', () => {
   const envelope = createMatchEnvelope('alice', 'match-1', 3, 'MOVE', { from: 'e2', to: 'e4' });
-  assert.equal(validateMatchEnvelope(envelope, envelopeContext({ lastSequence: 3, seenSequences: [3] })).reason, 'duplicate sequence');
+  assert.equal(
+    validateMatchEnvelope(envelope, envelopeContext({ lastSequence: 3, seenSequences: [3] }))
+      .reason,
+    'duplicate sequence',
+  );
 });
 
 test('rejects malformed payload', () => {
@@ -51,11 +62,20 @@ test('nextMatchSequence increments numeric sequences', () => {
 test('requires match and protocol versions', () => {
   const envelope = createMatchEnvelope('alice', 'match-1', 1, 'MOVE', { from: 'e2', to: 'e4' });
   delete envelope.matchVersion;
-  assert.equal(validateMatchEnvelope(envelope, envelopeContext()).reason, 'protocol version mismatch');
+  assert.equal(
+    validateMatchEnvelope(envelope, envelopeContext()).reason,
+    'protocol version mismatch',
+  );
 
-  const withoutProtocolVersion = createMatchEnvelope('alice', 'match-1', 1, 'MOVE', { from: 'e2', to: 'e4' });
+  const withoutProtocolVersion = createMatchEnvelope('alice', 'match-1', 1, 'MOVE', {
+    from: 'e2',
+    to: 'e4',
+  });
   delete withoutProtocolVersion.protocolVersion;
-  assert.equal(validateMatchEnvelope(withoutProtocolVersion, envelopeContext()).reason, 'protocol version mismatch');
+  assert.equal(
+    validateMatchEnvelope(withoutProtocolVersion, envelopeContext()).reason,
+    'protocol version mismatch',
+  );
 });
 
 test('requires a sender id even without sender context', () => {
@@ -66,15 +86,21 @@ test('requires a sender id even without sender context', () => {
 
 test('rejects replay sequences at or below the last sequence', () => {
   const envelope = createMatchEnvelope('alice', 'match-1', 3, 'MOVE', { from: 'e2', to: 'e4' });
-  assert.equal(validateMatchEnvelope(envelope, envelopeContext({ lastSequence: 3 })).reason, 'stale sequence');
+  assert.equal(
+    validateMatchEnvelope(envelope, envelopeContext({ lastSequence: 3 })).reason,
+    'stale sequence',
+  );
 });
 
 test('accepts replay only with an explicit replay policy', () => {
   const envelope = createMatchEnvelope('alice', 'match-1', 3, 'MOVE', { from: 'e2', to: 'e4' });
-  assert.equal(validateMatchEnvelope(
-    envelope,
-    envelopeContext({ lastSequence: 3, seenSequences: [3], sequencePolicy: 'allow-replay' }),
-  ).valid, true);
+  assert.equal(
+    validateMatchEnvelope(
+      envelope,
+      envelopeContext({ lastSequence: 3, seenSequences: [3], sequencePolicy: 'allow-replay' }),
+    ).valid,
+    true,
+  );
 });
 
 test('accepts only object prototypes and null prototypes', () => {

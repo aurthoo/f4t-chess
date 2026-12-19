@@ -1,11 +1,14 @@
 # Free4Talk Chess App
 
-A real-time multiplayer chess game for the Free4Talk External App Store. Built with vanilla JS ES modules, chess.js, cm-chessboard, and the Free4Talk postMessage protocol.
+A real-time multiplayer chess game for the Free4Talk External App Store. Built with TypeScript ES modules, chess.js, cm-chessboard, and the Free4Talk postMessage protocol.
 
 ## Commands
 
 - `npm run dev` — serves at http://localhost:3456 via `npx serve .`
-- `npm test` — runs `node --test` over `test/*.test.js`
+- `npm run check` — typecheck, lint, format check, and unit tests
+- `npm run lint` / `npm run lint:fix` — ESLint flat config
+- `npm run format` / `npm run format:check` — Prettier
+- `npm test` — builds and runs `node --test` over `test/*.test.js`
 
 ## Guidelines
 

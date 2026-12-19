@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameState } from '../lib/game-state.js';
 import { UndoRedo } from '../lib/undo-redo.js';
-import { COLOR } from '../lib/constants.js';
 
 const startFEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 

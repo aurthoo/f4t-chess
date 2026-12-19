@@ -3,9 +3,7 @@
  * Handles restoring a game from sessionStorage snapshot.
  */
 
-import { COLOR } from './constants.js';
 import { restoreSnapshot } from './persistence.js';
-import { formatTime } from './time-controls.js';
 import type {
   GameStateLike,
   ClockLike,

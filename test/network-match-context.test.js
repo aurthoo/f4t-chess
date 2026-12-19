@@ -10,7 +10,7 @@ globalThis.window = {
 const { NetworkManager } = await import('../lib/network.js');
 const { createMatchEnvelope } = await import('../lib/match-protocol.js');
 
-function createNetwork(t) {
+function createNetwork() {
   let moveHandled = 0;
   const gameState = {
     getAcknowledgedSequence: () => 0,
@@ -20,22 +20,18 @@ function createNetwork(t) {
       return null;
     },
   };
-  const network = new NetworkManager(
-    gameState,
-    {},
-    {},
-    {},
-    {},
-  );
+  const network = new NetworkManager(gameState, {}, {}, {}, {});
   return {
     network,
     count: () => moveHandled,
-    increment: () => { moveHandled += 1; },
+    increment: () => {
+      moveHandled += 1;
+    },
   };
 }
 
-test('handleMessage rejects match envelopes without active trusted context', (t) => {
-  const { network, count, increment } = createNetwork(t);
+test('handleMessage rejects match envelopes without active trusted context', () => {
+  const { network, count, increment } = createNetwork();
   const envelope = createMatchEnvelope('alice', 'match-1', 1, 'MOVE', { from: 'e2', to: 'e4' });
 
   network.handleOpponentMove = increment;
@@ -68,7 +64,7 @@ test('setMatchContext replaces context and clear requires trusted context', (t) 
 test('active match rejects un-enveloped ACK messages', (t) => {
   const { network } = createNetwork(t);
   let acknowledged = null;
-  network.gameState.updateAcknowledgedSequence = sequence => {
+  network.gameState.updateAcknowledgedSequence = (sequence) => {
     acknowledged = sequence;
   };
   network.setMatchContext({
@@ -84,7 +80,7 @@ test('active match rejects un-enveloped ACK messages', (t) => {
 test('active match handles match-bound ACK envelopes', (t) => {
   const { network } = createNetwork(t);
   let acknowledged = null;
-  network.gameState.updateAcknowledgedSequence = sequence => {
+  network.gameState.updateAcknowledgedSequence = (sequence) => {
     acknowledged = sequence;
   };
   network.setMatchContext({

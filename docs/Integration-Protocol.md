@@ -32,7 +32,7 @@ const PARENT_ORIGIN = 'https://www.free4talk.com';
 Register a message listener and validate the sender:
 
 ```javascript
-window.addEventListener('message', function(event) {
+window.addEventListener('message', function (event) {
   if (event.source !== window.parent) return;
   if (event.origin !== PARENT_ORIGIN) return;
 
@@ -127,7 +127,7 @@ window.parent.postMessage(
       text: 'Hello!',
     },
   },
-  PARENT_ORIGIN
+  PARENT_ORIGIN,
 );
 ```
 

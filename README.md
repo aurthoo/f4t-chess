@@ -103,28 +103,28 @@ The app uses `window.postMessage` to communicate with Free4Talk:
 ```typescript
 // Sent via Free4Talk MESSAGE (TCP protocol)
 {
-  type: ("GAME_STATE", fen, turn, pgn);
+  type: ('GAME_STATE', fen, turn, pgn);
 } // Full state sync
 {
-  type: ("MOVE", from, to, promotion, san);
+  type: ('MOVE', from, to, promotion, san);
 } // Move played
 {
-  type: ("GAME_OVER", result, reason);
+  type: ('GAME_OVER', result, reason);
 } // Game ended
 {
-  type: "DRAW_OFFER";
+  type: 'DRAW_OFFER';
 } // Request draw
 {
-  type: ("DRAW_RESPONSE", accept);
+  type: ('DRAW_RESPONSE', accept);
 } // Accept/decline draw
 {
-  type: "RESIGN";
+  type: 'RESIGN';
 } // Resign game
 {
-  type: "SYNC_REQUEST";
+  type: 'SYNC_REQUEST';
 } // Request state
 {
-  type: ("SYNC_RESPONSE", fen, turn, pgn);
+  type: ('SYNC_RESPONSE', fen, turn, pgn);
 } // State response
 ```
 

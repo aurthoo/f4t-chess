@@ -108,14 +108,16 @@ test('NEW_GAME resets the opponent clock and game', (t) => {
     guest.clock.start(guest.gameState.game);
   };
 
-  sendFrom(owner, () => owner.network.sendNewGame({
-    variant: 'standard',
-    timeControl: '1+0',
-    base: 60,
-    increment: 3,
-    white: 60,
-    black: 60,
-  }));
+  sendFrom(owner, () =>
+    owner.network.sendNewGame({
+      variant: 'standard',
+      timeControl: '1+0',
+      base: 60,
+      increment: 3,
+      white: 60,
+      black: 60,
+    }),
+  );
 
   assert.equal(guest.gameState.getHistory().length, 0);
   assert.deepEqual(guest.clock.getTime(), { white: 60, black: 60 });

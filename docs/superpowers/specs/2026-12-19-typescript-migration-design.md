@@ -11,18 +11,21 @@
 Migrate the Free4Talk chess app from vanilla ES modules to TypeScript **without breaking changes** to the deployed artifact or Free4Talk integration.
 
 **Goals:**
+
 - Full static type checking (strict mode) for all game logic
 - Safe refactoring of the `deps` dependency-injection pattern
 - Catch protocol/message-shape bugs at compile time
 - Zero runtime behavior change — deployed `dist/` is plain ES modules
 
 **Non-Goals:**
+
 - Bundling (keep importmap + CDN deps)
 - Framework adoption (no React/Vue/Svelte)
 - Changing Free4Talk postMessage protocol
 - Changing cm-chessboard / chess.js versions
 
 **Anti-Goals:**
+
 - JSDoc-only approach (incomplete inference, verbose, eventual rewrite anyway)
 - Bundled output (breaks importmap, Free4Talk may reject)
 
@@ -30,24 +33,24 @@ Migrate the Free4Talk chess app from vanilla ES modules to TypeScript **without 
 
 ## Constraints
 
-| Constraint | How We Honor It |
-|------------|-----------------|
-| Free4Talk loads via `<script type="module">` + importmap | `dist/` mirrors source structure; importmap unchanged |
-| CDN deps (chess.js, cm-chessboard) stay on CDN | Importmap in `index.html` points to CDN; `src/` uses `"chess.js"` bare specifier resolved via `paths` in tsconfig |
-| No build step in current CI | Add `build` script; `dist/` committed or built in CI |
-| Existing tests (`node --test`) must pass | Tests import from `dist/` after build, or migrate to Vitest later |
-| `deps` object passed everywhere | Define `Deps` interface; type each module's required subset |
+| Constraint                                               | How We Honor It                                                                                                   |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Free4Talk loads via `<script type="module">` + importmap | `dist/` mirrors source structure; importmap unchanged                                                             |
+| CDN deps (chess.js, cm-chessboard) stay on CDN           | Importmap in `index.html` points to CDN; `src/` uses `"chess.js"` bare specifier resolved via `paths` in tsconfig |
+| No build step in current CI                              | Add `build` script; `dist/` committed or built in CI                                                              |
+| Existing tests (`node --test`) must pass                 | Tests import from `dist/` after build, or migrate to Vitest later                                                 |
+| `deps` object passed everywhere                          | Define `Deps` interface; type each module's required subset                                                       |
 
 ---
 
 ## Approaches Considered
 
-| Approach | Trade-off | Verdict |
-|----------|-----------|---------|
-| **A: JSDoc + `checkJs`** | No build step, but weak inference, verbose, eventual `.ts` rewrite | ❌ Rejected — partial benefit, deferred cost |
-| **B: Source TS → emit JS (chosen)** | Full TS, zero runtime risk, standard build, single migration | ✅ **Chosen** |
-| **C: Vite/esbuild bundle** | Single file, but breaks importmap & Free4Talk expectations | ❌ Rejected — high breaking risk |
-| **D: Hybrid JSDoc → TS** | Low start, but two migrations, inconsistent codebase | ❌ Rejected — churn without payoff |
+| Approach                            | Trade-off                                                          | Verdict                                      |
+| ----------------------------------- | ------------------------------------------------------------------ | -------------------------------------------- |
+| **A: JSDoc + `checkJs`**            | No build step, but weak inference, verbose, eventual `.ts` rewrite | ❌ Rejected — partial benefit, deferred cost |
+| **B: Source TS → emit JS (chosen)** | Full TS, zero runtime risk, standard build, single migration       | ✅ **Chosen**                                |
+| **C: Vite/esbuild bundle**          | Single file, but breaks importmap & Free4Talk expectations         | ❌ Rejected — high breaking risk             |
+| **D: Hybrid JSDoc → TS**            | Low start, but two migrations, inconsistent codebase               | ❌ Rejected — churn without payoff           |
 
 ---
 
@@ -116,7 +119,9 @@ f4t-chess/
       "chess.js": ["src/types/chess.d.ts"],
       "cm-chessboard/Chessboard.js": ["src/types/cm-chessboard.d.ts"],
       "cm-chessboard/extensions/markers/Markers.js": ["src/types/cm-chessboard.d.ts"],
-      "cm-chessboard/extensions/promotion-dialog/PromotionDialog.js": ["src/types/cm-chessboard.d.ts"],
+      "cm-chessboard/extensions/promotion-dialog/PromotionDialog.js": [
+        "src/types/cm-chessboard.d.ts"
+      ],
       "cm-chessboard/extensions/arrows/Arrows.js": ["src/types/cm-chessboard.d.ts"]
     }
   },
@@ -128,6 +133,7 @@ f4t-chess/
 ### 3. CDN Dependency Declarations
 
 Create minimal `.d.ts` for:
+
 - `chess.js` — `Chess`, `Square`, `Move`, `PieceSymbol`, `Color`
 - `cm-chessboard` — `Chessboard`, `COLOR`, `FEN`, `INPUT_EVENT_TYPE`, `MARKER_TYPE`, extensions (Markers, PromotionDialog, Arrows)
 
@@ -235,15 +241,15 @@ Modules declare their **minimal required subset** via parameter destructuring �
 ```html
 <!-- Load libraries via CDN (ES Modules) -->
 <script type="importmap">
-{
-  "imports": {
-    "chess.js": "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm",
-    "cm-chessboard/Chessboard.js": "https://cdn.jsdelivr.net/npm/cm-chessboard@8/src/Chessboard.js",
-    "cm-chessboard/extensions/markers/Markers.js": "https://cdn.jsdelivr.net/npm/cm-chessboard@8/src/extensions/markers/Markers.js",
-    "cm-chessboard/extensions/promotion-dialog/PromotionDialog.js": "https://cdn.jsdelivr.net/npm/cm-chessboard@8/src/extensions/promotion-dialog/PromotionDialog.js",
-    "cm-chessboard/extensions/arrows/Arrows.js": "https://cdn.jsdelivr.net/npm/cm-chessboard@8/src/extensions/arrows/Arrows.js"
+  {
+    "imports": {
+      "chess.js": "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm",
+      "cm-chessboard/Chessboard.js": "https://cdn.jsdelivr.net/npm/cm-chessboard@8/src/Chessboard.js",
+      "cm-chessboard/extensions/markers/Markers.js": "https://cdn.jsdelivr.net/npm/cm-chessboard@8/src/extensions/markers/Markers.js",
+      "cm-chessboard/extensions/promotion-dialog/PromotionDialog.js": "https://cdn.jsdelivr.net/npm/cm-chessboard@8/src/extensions/promotion-dialog/PromotionDialog.js",
+      "cm-chessboard/extensions/arrows/Arrows.js": "https://cdn.jsdelivr.net/npm/cm-chessboard@8/src/extensions/arrows/Arrows.js"
+    }
   }
-}
 </script>
 
 <!-- Free4Talk Client -->
@@ -274,6 +280,7 @@ Modules declare their **minimal required subset** via parameter destructuring �
 ### 8. Verification Gates
 
 Before claiming done, all three must pass:
+
 1. `pnpm run typecheck` — zero errors
 2. `pnpm run build` — `dist/` produced, no emit errors
 3. `pnpm run test` — all existing tests pass against `dist/`
@@ -294,11 +301,11 @@ Before claiming done, all three must pass:
 
 ## Decisions Settled at Design Review
 
-| Decision | Resolution |
-|----------|------------|
-| Strictness | `strict: true` from start |
-| CDN types | Minimal `.d.ts` in `src/types/` |
-| Test strategy | Keep Node `--test`, tests import from `dist/` after build |
-| Free4Talk client | Rewrite IIFE as proper ES module with named exports |
-| Deps typing | Full `Deps` interface + per-module destructured subsets |
-| Deploy artifact | `dist/` committed to repo (or built in CI) |
+| Decision         | Resolution                                                |
+| ---------------- | --------------------------------------------------------- |
+| Strictness       | `strict: true` from start                                 |
+| CDN types        | Minimal `.d.ts` in `src/types/`                           |
+| Test strategy    | Keep Node `--test`, tests import from `dist/` after build |
+| Free4Talk client | Rewrite IIFE as proper ES module with named exports       |
+| Deps typing      | Full `Deps` interface + per-module destructured subsets   |
+| Deploy artifact  | `dist/` committed to repo (or built in CI)                |

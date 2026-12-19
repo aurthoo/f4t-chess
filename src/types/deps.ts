@@ -146,7 +146,11 @@ export interface GameStateLike {
   getAcknowledgedSequence(): number;
   decrementClock(): number;
   checkTimeLoss(): { winner: string; reason: string } | null;
-  createMatchSnapshot(matchState?: string, clocks?: { white?: number; black?: number }, sequence?: number): Record<string, unknown>;
+  createMatchSnapshot(
+    matchState?: string,
+    clocks?: { white?: number; black?: number },
+    sequence?: number,
+  ): Record<string, unknown>;
   applyMatchSnapshot(snapshot: unknown): boolean;
 }
 
@@ -172,7 +176,9 @@ export interface ClockLike {
   pause(): ClockLike;
   resume(): ClockLike;
   reset(white: number, black: number, increment?: number): ClockLike;
-  tick(game?: import('chess.js').ChessInstance): { timedOut: boolean; winner?: string; unlimited?: boolean } | null;
+  tick(
+    game?: import('chess.js').ChessInstance,
+  ): { timedOut: boolean; winner?: string; unlimited?: boolean } | null;
   addIncrement(playerColor: string): boolean;
   notifyTick(): void;
   notifyTimeLoss(winner: string): void;
@@ -191,6 +197,11 @@ export interface BoardUILike {
   showLegalMoves(square: string, game: import('chess.js').ChessInstance): void;
   highlightCheck(kingSquare: string): void;
   setPosition(fen: string, animate?: boolean): void;
+  projectPosition(
+    fen: string,
+    lastMove: { from: string; to: string } | null,
+    options?: { animate?: boolean },
+  ): void | Promise<void>;
   getBoard(): unknown;
   enableMoveInput(): void;
   disableMoveInput(): void;
@@ -260,28 +271,20 @@ export type CreateSnapshotFn = (
   clock: ClockLike,
   settings: CurrentSettings,
   result?: string | null,
-  reason?: string | null
+  reason?: string | null,
 ) => Snapshot;
 
-export type SaveSnapshotFn = (
-  storage: Storage,
-  snapshot: Snapshot
-) => boolean;
+export type SaveSnapshotFn = (storage: Storage, snapshot: Snapshot) => boolean;
 
-export type LoadSnapshotFn = (
-  storage?: Storage
-) => Snapshot | null;
+export type LoadSnapshotFn = (storage?: Storage) => Snapshot | null;
 
 export type RestoreSnapshotFn = (
   gameState: GameStateLike,
   clock: ClockLike,
-  snapshot: Snapshot
+  snapshot: Snapshot,
 ) => boolean;
 
-export type ApplyNewGameStateFn = (
-  config: NewGameData,
-  announce?: boolean
-) => void;
+export type ApplyNewGameStateFn = (config: NewGameData, announce?: boolean) => void;
 
 // ============================================
 // Network UI Callbacks
@@ -317,7 +320,9 @@ export interface MatchControllerLike {
     opponentId: string | null;
     settings: Record<string, unknown> | null;
   };
-  offerChallenge(settings?: Record<string, unknown>): { matchId: string; settings: Record<string, unknown> } | null;
+  offerChallenge(
+    settings?: Record<string, unknown>,
+  ): { matchId: string; settings: Record<string, unknown> } | null;
   acceptChallenge(matchId: string, participantId: string): boolean;
   declineChallenge(matchId: string, participantId?: string): boolean;
   cancelChallenge(matchId?: string): boolean;

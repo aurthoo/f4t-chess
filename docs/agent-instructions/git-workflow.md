@@ -1,6 +1,7 @@
 # Git Workflow Guidelines
 
 ## Commits
+
 - Commit early and often with descriptive messages
 - Branch naming: `feature/...`, `fix/...`, `chore/...`
 - Use conventional commit prefixes where helpful (`feat:`, `fix:`, `docs:`, `chore:`)
@@ -8,4 +9,6 @@
 - Pull before pushing; resolve conflicts locally
 
 ## Tooling
-- Husky + lint-staged run Prettier on staged files before commit
+
+- There are no git hooks yet. Run `npm run format` before committing and `npm run check` before pushing.
+  CI runs lint and format checks on deploy.

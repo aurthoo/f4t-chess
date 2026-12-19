@@ -1,18 +1,31 @@
-# Include your project-specific ignores in this file
-# Read about how to use .gitignore: https://help.github.com/articles/ignoring-files
-
-# See https://help.github.com/ignore-files/ for more about ignoring files.
-
 # Dependencies
 node_modules
+pnpm-lock.yaml
+
+# Build output
+dist
+
+# Legacy vanilla-JS runtime used by e2e (src/ is the TypeScript source)
+app.js
+lib
+assets
+
+# E2E suite and artifacts
+e2e
+test-results
+playwright-report
+.superpowers
+test-fixtures
 
 # Logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
 
 # Editors and IDEs
 .idea
+.vscode
 
 # Misc
 .DS_Store

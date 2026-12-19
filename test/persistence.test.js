@@ -115,7 +115,7 @@ test('restores a finished game with its result', () => {
     clock,
     { variant: 'standard', timeControl: '1+0', base: 60, increment: 0 },
     '0-1',
-    'checkmate'
+    'checkmate',
   );
   const storage = memoryStorage();
   saveSnapshot(storage, snapshot);

@@ -13,7 +13,6 @@ import type {
   NetworkManagerLike,
   MoveListManagerLike,
   MoveInputHandler,
-  ChessMove,
 } from '../types/deps.js';
 
 interface MoveHandlerDeps {

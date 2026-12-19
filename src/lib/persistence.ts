@@ -1,6 +1,6 @@
 /** Session persistence for refreshing mid-game. */
 
-import type { Snapshot, GameStateLike, ClockLike, CreateSnapshotFn, SaveSnapshotFn, LoadSnapshotFn, RestoreSnapshotFn } from '../types/deps.js';
+import type { Snapshot, CreateSnapshotFn, SaveSnapshotFn, LoadSnapshotFn, RestoreSnapshotFn } from '../types/deps.js';
 
 export const STORAGE_KEY = 'f4t-chess:game:v1';
 export const VERSION = 1;

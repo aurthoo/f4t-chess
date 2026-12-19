@@ -27,7 +27,7 @@ function applicationEvent(from, data, source = parent, origin = 'http://localhos
 
 test('rejects untrusted or stale Free4Talk messages', () => {
   const received = [];
-  const onMessage = message => received.push(message);
+  const onMessage = (message) => received.push(message);
   Free4TalkClient.on('message', onMessage);
 
   applicationEvent('a', { text: 'wrong source' }, {});

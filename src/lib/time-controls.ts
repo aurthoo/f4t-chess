@@ -4,8 +4,6 @@
  *  Single source of truth for time-control values and unlimited sentinel.
  */
 
-import { Color } from './constants.js';
-
 /** Time control presets: base seconds, increment, and display label. */
 export const TIME_CONTROLS = {
   unlimited: { base: Infinity, increment: 0, label: 'unlimited' },
@@ -41,10 +39,10 @@ export function readTimeControlSettings(elements: { timeControl: HTMLSelectEleme
  */
 export function parseTimeControl(timeControl: string): { base: number; increment: number } | null {
   if (timeControl === 'custom' || timeControl === 'unlimited') return null;
-  const parts = timeControl.split('+');
-  if (parts.length === 2) {
-    const baseMinutes = parseInt(parts[0], 10);
-    const increment = parseInt(parts[1], 10);
+  const [basePart, incrementPart] = timeControl.split('+');
+  if (basePart !== undefined && incrementPart !== undefined) {
+    const baseMinutes = parseInt(basePart, 10);
+    const increment = parseInt(incrementPart, 10);
     if (!isNaN(baseMinutes) && !isNaN(increment)) {
       return { base: baseMinutes * 60, increment };
     }

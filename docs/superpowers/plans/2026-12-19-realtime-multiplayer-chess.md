@@ -37,11 +37,13 @@
 ### Task 1: Capture Realtime Clock Evidence
 
 **Files:**
+
 - Create: `test-fixtures/clock-trace-harness.html` (temporary diagnostic harness)
 - Modify: `e2e/multiplayer.spec.js`
 - Create: `docs/clock-trace-template.md`
 
 **Interfaces:**
+
 - Consumes: existing app Free4Talk postMessage bridge and clock messages.
 - Produces: a timestamped trace artifact containing owner/guest clock snapshots, move events, display-mode events, authority loss/reconnect, and payload send/receive timestamps.
 
@@ -55,12 +57,14 @@
 ### Task 2: Add Match Protocol Contracts and Envelope Validation
 
 **Files:**
+
 - Create: `lib/match-protocol.js`
 - Create: `test/match-protocol.test.js`
 - Modify: `lib/constants.js`
 - Modify: `lib/network.js`
 
 **Interfaces:**
+
 - Consumes: sender ID from Free4Talk `MESSAGE.from`, participant list, and application payload.
 - Produces: `createMatchEnvelope(senderId, matchId, seq, type, payload)`, `validateMatchEnvelope(envelope, context) -> {valid, reason}`, and `nextMatchSequence(current) -> number`.
 
@@ -74,12 +78,14 @@
 ### Task 3: Add Match State Machine and Broadcast Challenge Locking
 
 **Files:**
+
 - Create: `lib/match-controller.js`
 - Create: `test/match-controller.test.js`
 - Modify: `app.js`
 - Modify: `index.html`
 
 **Interfaces:**
+
 - Consumes: local identity/role, participant list, protocol envelopes.
 - Produces: `MatchController.offerChallenge(settings)`, `acceptChallenge(matchId, participantId)`, `declineChallenge(...)`, `cancelChallenge(...)`, `startMatch()`, `pauseMatch()`, `resumeMatch()`, and `getState()`.
 
@@ -93,12 +99,14 @@
 ### Task 4: Make Board Rendering a Canonical FEN Projection
 
 **Files:**
+
 - Create: `test/board-projection.test.js`
 - Modify: `lib/board-ui.js`
 - Modify: `lib/network.js`
 - Modify: `app.js`
 
 **Interfaces:**
+
 - Consumes: canonical FEN and move metadata.
 - Produces: `BoardUI.projectPosition(fen, lastMove)` and `NetworkManager.handleOpponentMove(data)`.
 - `projectPosition(fen, lastMove)` must call cm-chessboard position update, then clear/reapply last-move markers.
@@ -113,12 +121,14 @@
 ### Task 5: Add Owner Move Authority and State Snapshots
 
 **Files:**
+
 - Modify: `lib/network.js`
 - Modify: `lib/game-state.js`
 - Modify: `app.js`
 - Create: `test/match-sync.test.js`
 
 **Interfaces:**
+
 - Consumes: match participant/turn/sequence state.
 - Produces: owner `STATE_SNAPSHOT`, guest `SYNC_REQUEST`, and ack/sequence reconciliation.
 
@@ -131,6 +141,7 @@
 ### Task 6: Make Clocks Owner-Authoritative
 
 **Files:**
+
 - Create: `lib/clock-authority.js`
 - Create: `test/clock-authority.test.js`
 - Modify: `lib/clock.js`
@@ -138,6 +149,7 @@
 - Modify: `app.js`
 
 **Interfaces:**
+
 - Consumes: owner clock ticks, match turn, and timestamped `CLOCK_SNAPSHOT`.
 - Produces: `ClockAuthority.createSnapshot(matchId,seq,white,black,turn,timestamp)`, owner result broadcast, guest reconciliation.
 
@@ -150,11 +162,13 @@
 ### Task 7: Reconcile Owner Disconnect and Reconnect Persistence
 
 **Files:**
+
 - Modify: `app.js`
 - Modify: `lib/persistence.js`
 - Create: `test/authority-reconnect.test.js`
 
 **Interfaces:**
+
 - Consumes: recoverable canonical match snapshot and participant role events.
 - Produces: owner pause on authority loss, owner recover/resume, and abandonment if snapshot invalid/unrecoverable.
 
@@ -166,12 +180,14 @@
 ### Task 8: Add Free4Talk Profile Iframe Identity
 
 **Files:**
+
 - Create: `lib/player-identity.js`
 - Create: `test/player-identity.test.js`
 - Modify: `app.js`
 - Modify: `index.html`
 
 **Interfaces:**
+
 - Produces: `createProfileIframe(participantId, type, styleOptions)` using `https://www.free4talk.com/external-app-client.html`.
 - Type allows `name` or `avatar`; arbitrary CSS properties are rejected.
 
@@ -183,10 +199,12 @@
 ### Task 9: Harden Participant and postMessage Boundaries
 
 **Files:**
+
 - Modify: `assets/free4talk-client.js`
 - Create: `test/free4talk-participant.test.js`
 
 **Interfaces:**
+
 - Consumes: `window.parent`, configured parent origin, `from`, and `PARTICIPANT_LIST`.
 - Produces: reject controls or application messages from wrong source/origin/nonparticipant sender.
 
@@ -197,6 +215,7 @@
 ### Task 10: Multiplayer End-to-End Acceptance
 
 **Files:**
+
 - Modify: `e2e/multiplayer.html`
 - Modify: `e2e/multiplayer.spec.js`
 - Modify: `e2e/harness.html`

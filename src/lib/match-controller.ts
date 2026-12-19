@@ -4,7 +4,7 @@
  * ordered delivery between matched participants.
  */
 
-import { MATCH_KINDS, MATCH_PROTOCOL_VERSION } from './constants.js';
+import { MATCH_KINDS } from './constants.js';
 import {
   createMatchEnvelope,
   nextMatchSequence,

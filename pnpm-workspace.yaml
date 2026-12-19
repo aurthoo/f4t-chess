@@ -1,2 +1,1 @@
-allowBuilds:
-  husky: true
+allowBuilds: {}
