@@ -62,11 +62,15 @@ export function createMoveInputHandler(deps: MoveHandlerDeps): MoveInputHandler 
 
       case INPUT_EVENT_TYPE.validateMoveInput: {
         // Validate the move with chess.js
-        const move = gameState.makeMove({
+        // Only include promotion if it's provided (for pawn promotions)
+        const moveData: { from: string; to: string; promotion?: string } = {
           from: event.squareFrom ?? '',
           to: event.squareTo ?? '',
-          promotion: event.promotion || 'q',
-        });
+        };
+        if (event.promotion) {
+          moveData.promotion = event.promotion;
+        }
+        const move = gameState.makeMove(moveData);
 
         if (move) {
           lastMovePlayed = true;

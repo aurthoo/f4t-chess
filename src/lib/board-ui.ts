@@ -97,8 +97,8 @@ class BoardUI implements BoardUILike {
   showLegalMoves(square: string, game: any): void {
     if (!this.board) return;
     const moves = game.moves({ square, verbose: true });
+    this.clearHighlights();
     if (moves.length > 0) {
-      this.clearHighlights();
       this.board.addLegalMovesMarkers(moves);
     }
   }
