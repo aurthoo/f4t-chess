@@ -10,6 +10,7 @@ import { COLOR, resultForWinner } from './lib/constants.js';
 import { GameState } from './lib/game-state.js';
 import { MoveListManager } from './lib/move-list.js';
 import { NetworkManager } from './lib/network.js';
+import { loadSnapshot, createSnapshot, saveSnapshot, restoreSnapshot } from './lib/persistence.js';
 import { soundManager } from './lib/sound.js';
 
 // DOM elements cache
@@ -46,6 +47,8 @@ const moveListManager = new MoveListManager(
 let pendingNewGame = null;
 let lastTimeControl = '1+0';
 let customMinutes = null;
+let persistedSnapshot = null;
+let hasRestoredGame = false;
 
 /** Initialize DOM element references */
 function cacheElements() {
@@ -141,6 +144,7 @@ function handleMoveInput(event) {
         networkManager.sendMove(move);
         networkManager.checkGameOver();
         moveListManager.render();
+        persistGame();
 
         return true;
       }
@@ -186,6 +190,7 @@ function onTimeLoss(winner) {
   gameState.gameOver = true;
   clock.stop();
   updateSetupControls();
+  persistGame(resultForWinner(winner), 'time loss');
 
   // The owner broadcasts the authoritative result; the guest shows the
   // local timeout and will receive the same game-over message.
@@ -199,10 +204,12 @@ const networkUICallbacks = {
   onStateLoad: () => {
     updateStatus();
     moveListManager.render();
+    persistGame();
   },
   onMoveApplied: (move) => {
     updateStatus();
     moveListManager.render();
+    persistGame();
   },
   onGameOver: (message, result, reason) => {
     elements.status.textContent = message;
@@ -214,6 +221,7 @@ const networkUICallbacks = {
     moveListManager.render();
     clock.stop();
     updateSetupControls();
+    persistGame(result, reason);
   },
   onDrawOfferReceived: () => {
     elements.status.textContent = 'Opponent offers a draw!';
@@ -234,6 +242,7 @@ const networkUICallbacks = {
       elements.pgnExportBtn.style.display = 'inline-block';
       clock.stop();
       updateSetupControls();
+      persistGame('1/2-1/2', 'draw');
     } else {
       elements.status.textContent = 'Draw offer declined';
       elements.status.className = 'status';
@@ -248,6 +257,7 @@ const networkUICallbacks = {
     elements.rematchBtn.style.display = 'inline-block';
     elements.pgnExportBtn.style.display = 'inline-block';
     updateSetupControls();
+    persistGame(resultForWinner(winner), 'resignation');
   },
   onClockState: (white, black) => {
     if (elements.clockWhite) elements.clockWhite.textContent = formatTime(white);
@@ -276,6 +286,7 @@ const networkUICallbacks = {
     elements.pgnExportBtn.style.display = 'inline-block';
     clock.stop();
     updateSetupControls();
+    persistGame(resultForWinner(winner), 'resignation');
   },
 };
 
@@ -315,8 +326,101 @@ function readTimeControlSettings() {
   return { base: 5 * 60, increment: 0, label: '1+0' };
 }
 
-/** Enable setup controls only when no game is armed/running. */
+/** Build the settings needed by the persistence snapshot. */
+function currentSettings() {
+  const settings = readTimeControlSettings();
+  return {
+    variant: gameState.chessVariant,
+    timeControl: settings.label,
+    base: settings.base,
+    increment: settings.increment,
+  };
+}
+
+/** Save the current position, clocks, sequence, and settings. */
+function persistGame(result = null, reason = null) {
+  const snapshot = createSnapshot(gameState, clock, currentSettings(), result, reason);
+  saveSnapshot(sessionStorage, snapshot);
+}
+
+function gameOverMessage(result, reason) {
+  if (result === '1-0') return `White wins by ${reason}!`;
+  if (result === '0-1') return `Black wins by ${reason}!`;
+  if (result === '1/2-1/2') return `Draw by ${reason}!`;
+  return 'Game over';
+}
+
+/** Restore a snapshot into the live game, board, clock, and UI. */
+function restorePersistedGame(snapshot) {
+  if (!restoreSnapshot(gameState, clock, snapshot)) return false;
+
+  boardUI.setPosition(gameState.getFEN(), false);
+  boardUI.clearHighlights();
+  const history = gameState.getHistory({ verbose: true });
+  if (history.length > 0) {
+    const last = history[history.length - 1];
+    boardUI.highlightLastMove(last.from, last.to);
+  }
+
+  if (snapshot.variant && Array.from(elements.chessVariant.options).some((o) => o.value === snapshot.variant)) {
+    elements.chessVariant.value = snapshot.variant;
+  }
+  if (snapshot.timeControl && Array.from(elements.timeControl.options).some((o) => o.value === snapshot.timeControl)) {
+    elements.timeControl.value = snapshot.timeControl;
+    if (snapshot.timeControl === 'custom') {
+      customMinutes = Math.round((Number.isFinite(snapshot.base) ? snapshot.base : 300) / 60);
+    }
+  }
+
+  if (gameState.isSpectator) {
+    boardUI.disableMoveInput();
+    clock.pause();
+    elements.status.textContent = 'Joined as spectator';
+    elements.status.className = 'status';
+    elements.newGameBtn.style.display = 'none';
+    elements.rematchBtn.style.display = 'none';
+    elements.pgnExportBtn.style.display = 'none';
+  } else if (gameState.gameOver) {
+    boardUI.disableMoveInput();
+    clock.stop();
+    const details = gameState.getGameOverDetails();
+    const result = snapshot.result || details?.result;
+    const reason = snapshot.reason || details?.reason;
+    elements.status.textContent = result ? gameOverMessage(result, reason) : 'Game over';
+    elements.status.className = 'status game-over';
+    elements.newGameBtn.style.display = 'inline-block';
+    elements.rematchBtn.style.display = 'inline-block';
+    elements.pgnExportBtn.style.display = 'inline-block';
+  } else {
+    boardUI.enableMoveInput();
+    clock.start(gameState.game);
+    elements.newGameBtn.style.display = 'none';
+    elements.rematchBtn.style.display = 'none';
+    elements.pgnExportBtn.style.display = 'none';
+    elements.status.textContent = gameState.getTurnColor() === gameState.myColor ? 'Your turn' : 'Opponent turn';
+    elements.status.className = 'status';
+  }
+
+  moveListManager.render();
+  updateStatus();
+  updateSetupControls();
+  hasRestoredGame = true;
+  return true;
+}
+
+/** Enable setup controls only when no game is armed/running and the user can act. */
 function updateSetupControls() {
+  if (gameState.isSpectator) {
+    elements.timeControl.disabled = true;
+    elements.chessVariant.disabled = true;
+    elements.newGameBtn.style.display = 'none';
+    elements.rematchBtn.style.display = 'none';
+    elements.pgnExportBtn.style.display = 'none';
+    elements.drawBtn.disabled = true;
+    elements.resignBtn.disabled = true;
+    return;
+  }
+
   const inProgress = clock.isArmed() && !gameState.gameOver;
   elements.timeControl.disabled = inProgress;
   elements.chessVariant.disabled = inProgress;
@@ -332,6 +436,7 @@ function applyNewGameState({
   black = base,
   announce = true,
 }) {
+  hasRestoredGame = false;
   const startFEN = gameState.initializeVariant(variant);
   boardUI.setPosition(startFEN, false);
   boardUI.clearHighlights();
@@ -352,15 +457,24 @@ function applyNewGameState({
   elements.pgnExportBtn.style.display = 'none';
 
   updateStatus();
-  boardUI.enableMoveInput();
 
   if (announce && !gameState.isSpectator) {
     networkManager.sendNewGame({ variant, timeControl, base, increment, white, black });
   }
 
-  clock.start(gameState.game);
+  if (gameState.isSpectator) {
+    // A spectator joins the new position as a viewer; the authoritative clock
+    // stays stopped/paused and is resynced by CLOCK_STATE messages.
+    boardUI.disableMoveInput();
+    clock.pause();
+  } else {
+    boardUI.enableMoveInput();
+    clock.start(gameState.game);
+  }
+
   moveListManager.render();
   updateSetupControls();
+  persistGame();
 }
 
 /** Queue a new game until the board is ready (late NEW_GAME messages). */
@@ -490,6 +604,12 @@ async function init() {
   // Cache DOM elements
   cacheElements();
 
+  // Restore the last game before the room/role handlers can start a new one.
+  persistedSnapshot = loadSnapshot(sessionStorage);
+  setInterval(() => {
+    if (clock.isArmed() && !gameState.gameOver) persistGame();
+  }, 5000);
+
   // Setup controls are enabled until the first game starts.
   elements.timeControl.disabled = false;
   elements.chessVariant.disabled = false;
@@ -502,8 +622,9 @@ async function init() {
   // Set up Free4Talk event handlers
   Free4TalkClient.on('me', (me) => {
     console.log('My info:', me);
-    // Set color based on role: Owner = White, Guest = Black
-    gameState.myColor = me.role === Free4TalkClient.ROLE.OWNER ? COLOR.white : COLOR.black;
+    // Set color based on role: Owner = White, Guest = Black, Spectator = none.
+    const isSpectator = me.role === Free4TalkClient.ROLE.SPECTATOR;
+    gameState.myColor = isSpectator ? null : (me.role === Free4TalkClient.ROLE.OWNER ? COLOR.white : COLOR.black);
     networkManager.setMyColor(gameState.myColor);
 
     // Update player ID display
@@ -511,8 +632,14 @@ async function init() {
       elements.playerId.textContent = me.id.substring(0, 8) + '...';
     }
 
-    boardUI.init('board', gameState.myColor, handleMoveInput);
+    // Spectators view from White's orientation but never control the board.
+    boardUI.init('board', isSpectator ? COLOR.white : gameState.myColor, handleMoveInput);
     updateStatus();
+
+    // Restore the last game before a NEW_GAME (if one is queued) takes over.
+    if (persistedSnapshot && !hasRestoredGame && restorePersistedGame(persistedSnapshot)) {
+      persistedSnapshot = null;
+    }
 
     // A NEW_GAME can arrive before the board is initialized; apply it now.
     if (pendingNewGame) {
@@ -524,20 +651,28 @@ async function init() {
 
   Free4TalkClient.on('participant-list', (list) => {
     console.log('Participants:', list);
-    // If we're a guest and board is ready, request sync
-    if (Free4TalkClient.isGuest() && boardUI.getBoard()) {
+    const isSpectator = Free4TalkClient.isSpectator();
+
+    // Guests and spectators need the current position after joining.
+    if ((Free4TalkClient.isGuest() || isSpectator) && boardUI.getBoard()) {
       networkManager.requestSync();
     }
-    // Check if this is a spectator joining
-    const me = Free4TalkClient.getState().me;
-    if (me && me.role === 'SPECTATOR' && !gameState.isSpectator) {
+
+    if (isSpectator && !gameState.isSpectator) {
       gameState.isSpectator = true;
       networkManager.setSpectator(true);
       elements.status.textContent = 'Joined as spectator';
       elements.status.className = 'status';
-      elements.newGameBtn.style.display = 'none';
-      elements.rematchBtn.style.display = 'none';
-      elements.pgnExportBtn.style.display = 'none';
+      updateSetupControls();
+    } else if (!isSpectator && gameState.isSpectator) {
+      gameState.isSpectator = false;
+      networkManager.setSpectator(false);
+      updateSetupControls();
+      if (!gameState.gameOver) {
+        const turn = gameState.getTurnColor();
+        elements.status.textContent = turn === gameState.myColor ? 'Your turn' : 'Opponent turn';
+        elements.status.className = 'status';
+      }
     }
   });
 
@@ -579,9 +714,13 @@ async function init() {
 
   Free4TalkClient.on('ready', () => {
     console.log('Free4Talk ready');
-    // The owner starts the first game; NEW_GAME synchronizes the guest.
+    // The owner starts the first game; a restored game is re-announced instead.
     if (Free4TalkClient.isOwner()) {
-      newGame();
+      if (hasRestoredGame) {
+        networkManager.sendGameState();
+      } else {
+        newGame();
+      }
     }
   });
 

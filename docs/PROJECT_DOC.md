@@ -9,7 +9,9 @@
 
 ---
 
-## Current Status (MVP Complete)
+## Current Status (Implementation Status)
+
+Core features are implemented; production/Free4Talk verification is still pending.
 
 ### ✅ Implemented Features
 
@@ -19,9 +21,23 @@
 - Game actions: Move, Resign, Offer/Accept/Decline Draw
 - Role-based color assignment: Owner=White, Guest=Black
 - Automatic state synchronization on guest join
+- Spectator mode: read-only viewers; clock paused/synced; controls hidden
+- Move list: scrollable, annotated, read-only history with undo/redo
+- Refresh persistence: sessionStorage snapshot with FEN/history, clocks, sequences, settings; restore on load
 - Responsive UI with dark mode support
 - 48×48 PNG icon (Free4Talk requirement)
 - All libraries loaded via jsDelivr CDN (no build step)
+
+### Verification Status
+
+| Area | Status | Evidence |
+| --- | --- | --- |
+| Core game logic, clocks, sync, network | Implemented | `npm test` 22/22 (including clock/game-state/network unit tests) |
+| Time controls, variants, PGN export, rematch | Implemented | App UI/code; production multiplayer smoke still pending |
+| 2.6 Spectator | Implemented | Local browser harness verified read-only input, paused/synced clock, hidden controls; production room not run |
+| 2.7 Move list | Implemented | Read-only/annotated history; Playwright E2E pending |
+| 2.8 Reconnection/Persistence | Implemented + unit-tested | 3 persistence tests; browser refresh E2E pending (harness handshake) |
+| Deployment | Partial | GitHub Pages/icon/index checks; Free4Talk dev/2-player/publish pending |
 
 ### 📁 Project Structure
 
@@ -33,6 +49,21 @@ f4t-chess/
 ├── app.js                  # Chess game logic & Free4Talk integration
 ├── assets/
 │   └── free4talk-client.js # postMessage wrapper for Free4Talk protocol
+├── lib/
+│   ├── board-ui.js
+│   ├── clock.js
+│   ├── constants.js
+│   ├── game-state.js
+│   ├── move-list.js
+│   ├── network.js
+│   ├── persistence.js
+│   └── sound.js
+├── test/
+│   ├── clock.test.js
+│   ├── free4talk-client.test.js
+│   ├── game-state.test.js
+│   ├── network-clock.test.js
+│   └── persistence.test.js
 ├── package.json            # Dev server config (npx serve)
 ├── README.md               # Deployment & publishing guide
 └── docs/
@@ -85,13 +116,19 @@ f4t-chess/
 {
   type: 'SYNC_RESPONSE', fen, turn, pgn;
 } // State response
+{
+  type: 'INCREMENT', increment;
+} // Add increment to the opponent's clock
+{
+  type: 'UNDO' / 'REDO';
+} // Undo/redo request/response
 ```
 
 ---
 
 ## Sprint Roadmap
 
-### Sprint 1: Core Polish (Week 1) — _Ready to Start_
+### Sprint 1: Core Polish & Deployment (Week 1) — _In Progress_
 
 **Goal:** Deploy to Free4Talk App Store and verify production functionality
 
@@ -105,7 +142,7 @@ f4t-chess/
 | 1.6 | Sound Effects       | Move, capture, check, game over (mute when minimized)                  | 1 hr   |
 | 1.7 | Minimized Mode      | Pause clocks, show "your turn" indicator                               | 1 hr   |
 
-**Deliverable:** Published app in Free4Talk App Store
+**Deliverable:** Published app in Free4Talk App Store (deployment/publish verification pending)
 
 ---
 
@@ -113,17 +150,18 @@ f4t-chess/
 
 **Goal:** Core chess features expected by players
 
-| ID  | Task           | Description                                                | Effort |
-| --- | -------------- | ---------------------------------------------------------- | ------ |
-| 2.1 | Game Clocks    | Per-player timers (bullet/blitz/rapid), sync via Free4Talk | 4 hr   |
-| 2.2 | Time Controls  | Dropdown: 1+0, 3+0, 5+3, 10+0, custom                      | 2 hr   |
-| 2.3 | Chess Variants | Chess960, King of the Hill, Three-check (chess.js native)  | 3 hr   |
-| 2.4 | PGN Export     | Download/share game record                                 | 1 hr   |
-| 2.5 | Rematch Button | One-click new game with same opponent + color swap         | 1 hr   |
-| 2.6 | Spectator Mode | Additional users join as read-only viewers                 | 2 hr   |
-| 2.7 | Move List UI   | Scrollable move history with annotations                   | 2 hr   |
+| ID  | Task           | Description                                                | Effort | Status |
+| --- | -------------- | ---------------------------------------------------------- | ------ | ------ |
+| 2.1 | Game Clocks    | Per-player timers (bullet/blitz/rapid), sync via Free4Talk | 4 hr   | Implemented; unit-tested |
+| 2.2 | Time Controls  | Dropdown: 1+0, 3+0, 5+3, 10+0, custom                      | 2 hr   | Implemented; default-value note below |
+| 2.3 | Chess Variants | Chess960, King of the Hill, Three-check (chess.js native)  | 3 hr   | Implemented; multiplayer smoke pending |
+| 2.4 | PGN Export     | Download/share game record                                 | 1 hr   | Implemented |
+| 2.5 | Rematch Button | One-click new game with same opponent + color swap         | 1 hr   | Implemented |
+| 2.6 | Spectator Mode | Additional users join as read-only viewers; cannot move; clock paused/synced; controls hidden | 2 hr | Implemented; local harness verified; production room pending |
+| 2.7 | Move List UI   | Scrollable, annotated, read-only move history with undo/redo | 2 hr | Implemented; Playwright E2E pending |
+| 2.8 | Reconnection / Persistence | Refresh snapshot in sessionStorage (FEN/history, clocks, sequences, settings, result); restore on load; owner re-announces; guest sync | 4 hr | Implemented + unit-tested; browser E2E pending |
 
-**Deliverable:** Feature-complete chess experience
+**Deliverable:** Implemented feature set; production/publish verification pending
 
 ---
 
@@ -183,12 +221,13 @@ Chat, emoji reactions, and other messaging features are out of scope.
 | Priority | Area           | Issue                                        | Mitigation                                                 |
 | -------- | -------------- | -------------------------------------------- | ---------------------------------------------------------- |
 | High     | State Sync     | No conflict resolution if simultaneous moves | Add move sequence numbers, server-authoritative (Owner)    |
-| High     | Reconnection   | Page refresh loses game state                | Persist FEN+turn+clocks to sessionStorage, restore on load |
-| High     | Minimized Mode | Clocks keep running, no turn notification    | Pause clocks, use Free4Talk notification API               |
+| High (verification) | Reconnection | Refresh persistence implemented via sessionStorage; browser E2E/production multi-client reconnect not yet verified | Restore on load; owner re-announces; guest sync; fix harness handshake and add Playwright E2E |
+| High     | Minimized Mode | Clocks pause on minimize; no turn notification | Use Free4Talk notification API for "your turn" |
 | Medium   | Error Handling | Network failures, invalid moves, stale state | Add retry logic, optimistic UI with rollback               |
 | Medium   | Accessibility  | ARIA labels, keyboard nav, screen reader     | Audit with axe-core, add keyboard shortcuts                |
 | Low      | Bundle Size    | CDN loads ~150KB total                       | Consider self-hosting critical assets                      |
-| Low      | Testing        | No automated tests                           | Add Playwright E2E for critical flows                      |
+| Low      | Time Controls  | UI default select (1+0) differs from code default (5+0/300) | Align the default or document the intended default |
+| Low      | Testing        | No browser E2E; 22 unit tests cover clock/game-state/network/persistence | Add Playwright E2E for spectator, move list, rematch, and persistence refresh |
 
 ---
 
@@ -221,8 +260,15 @@ Chat, emoji reactions, and other messaging features are out of scope.
 
 - **TCP for all chess messages** — reliability critical for game integrity
 - **Owner = authoritative state** — single source of truth
-- **Guest requests sync on join** — handles late joins, reconnections
-- **Broadcast to all participants** — supports future spectator mode
+- **Guest requests sync on join** — handles late joins; refresh restores a local snapshot and then syncs
+- **Broadcast to all participants** — supports spectator mode
+- **Owner re-announces a restored game** — an owner refresh does not start a new game
+
+### Refresh Persistence
+
+- Snapshot stored in `sessionStorage` under `f4t-chess:game:v1`: FEN/replayed moves, clocks/increment, variant/time control, move/acknowledged sequence, color/spectator flag, and game-over result/reason.
+- Restored before a queued/new game; the owner re-announces the restored state instead of starting a new game; guests sync from the owner.
+- Verified by 3 unit tests (round-trip, finished game, corrupt/mismatched snapshot); browser refresh E2E and production reconnect remain pending.
 
 ---
 
@@ -323,5 +369,5 @@ Contact Email: [admin@hasib.dev]
 
 ---
 
-_Last Updated: 2025-12-19_
-_Version: 1.0.0 (MVP)_
+_Last Updated: 2026-12-19_
+_Version: 1.1.0 (implementation status; production verification pending)_

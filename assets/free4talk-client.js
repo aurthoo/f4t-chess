@@ -39,6 +39,7 @@ const Free4TalkClient = (function () {
   const ROLE = {
     OWNER: 'OWNER',
     GUEST: 'GUEST',
+    SPECTATOR: 'SPECTATOR',
   };
 
   // Internal state
@@ -221,6 +222,13 @@ const Free4TalkClient = (function () {
      */
     isGuest() {
       return state.me.role === ROLE.GUEST;
+    },
+
+    /**
+     * Check if current user is a spectator
+     */
+    isSpectator() {
+      return state.me.role === ROLE.SPECTATOR;
     },
 
     /**

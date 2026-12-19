@@ -23,6 +23,13 @@ test('canMove follows the side to move and the local color', () => {
   assert.equal(gameState.canMove(), true);
 });
 
+test('spectator cannot move', () => {
+  const gameState = new GameState();
+  gameState.myColor = COLOR.white;
+  gameState.isSpectator = true;
+  assert.equal(gameState.canMove(), false);
+});
+
 test('decrementClock charges the side to move', () => {
   const gameState = new GameState();
   gameState.setClockTime(60, 60);
