@@ -27,6 +27,13 @@ let myColor = COLOR.white; // Will be set based on role
 let pendingDrawOffer = false;
 let gameOver = false;
 
+// Clock state
+let clockTime = { white: 5 * 60, black: 5 * 60 }; // 5 minutes each in seconds
+let clockInterval = null;
+let isRunning = false;
+let timeControl = '1+0';
+let chessVariant = 'standard'; // standard, chess960, kingofthehill, threecheck
+
 // Move sequence tracking for realtime sync
 let moveSequence = 0;
 let lastAcknowledgedSequence = 0;
@@ -52,6 +59,7 @@ const elements = {
   resignBtn: null,
   newGameBtn: null,
   boardContainer: null,
+  timeControl: null,
 };
 
 // Message types for chess protocol
@@ -222,6 +230,14 @@ function updateStatus() {
   const turn = game.turn() === COLOR.white ? 'White' : 'Black';
   elements.turn.textContent = `${turn} to move`;
 
+  // Update clock display
+  const clockWhiteEl = document.getElementById('clockWhite');
+  const clockBlackEl = document.getElementById('clockBlack');
+  if (clockWhiteEl && clockBlackEl) {
+    clockWhiteEl.textContent = formatTime(clockTime.white);
+    clockBlackEl.textContent = formatTime(clockTime.black);
+  }
+
   if (game.isCheck()) {
     elements.turn.textContent += ' (Check!)';
     // Highlight king in check
@@ -241,8 +257,62 @@ function updateStatus() {
   elements.fen.textContent = game.fen();
 }
 
+/** Format time in mm:ss format */
+function formatTime(seconds) {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+}
+
+/** Start the chess clock */
+function startClock() {
+  if (isRunning) return;
+  isRunning = true;
+  clockInterval = setInterval(() => {
+    const player = game.turn() === COLOR.white ? 'black' : 'white';
+    clockTime[player] -= 1;
+    
+    // Update UI
+    const clockWhiteEl = document.getElementById('clockWhite');
+    const clockBlackEl = document.getElementById('clockBlack');
+    if (clockWhiteEl) clockWhiteEl.textContent = formatTime(clockTime.white);
+    if (clockBlackEl) clockBlackEl.textContent = formatTime(clockTime.black);
+    
+    // Check for time loss
+    if (clockTime.white <= 0 || clockTime.black <= 0) {
+      stopClock();
+      const winner = clockTime.white <= 0 ? 'Black' : 'White';
+      elements.status.textContent = `Time loss! ${winner} wins on time!`;
+      elements.status.className = 'status game-over';
+      board.disableMoveInput();
+      elements.newGameBtn.style.display = 'inline-block';
+      clearInterval(clockInterval);
+      isRunning = false;
+    }
+  }, 1000);
+}
+
+/** Stop the chess clock */
+function stopClock() {
+  if (clockInterval) {
+    clearInterval(clockInterval);
+    clockInterval = null;
+  }
+  isRunning = false;
+}
+
 /** Play a sound effect */
 function playSound(type) {
+  const sound = soundEffects[type];
+  if (sound) {
+    sound.currentTime = 0;
+    sound.play().catch(() => {
+      // Autoplay policy prevented
+    });
+  }
+}
+
+/** Send move to opponent via Free4Talk with sequence number */
   const sound = soundEffects[type];
   if (sound) {
     sound.currentTime = 0;
@@ -379,6 +449,8 @@ function checkGameOver() {
     Free4TalkClient.broadcast(msg, { protocol: Free4TalkClient.PROTOCOL.TCP });
     handleGameOver(msg);
   }
+  
+  stopClock();
 }
 
 /** Handle game over */
@@ -491,24 +563,52 @@ function handleOpponentResign() {
 
 /** Start a new game */
 function newGame() {
+  const variant = elements.chessVariant.value;
+  let chessGame;
+  
+  // Initialize chess.js with the selected variant
+  if (variant === 'chess960') {
+    chessGame = new Chess({ variant: 'chess960' });
+  } else if (variant === 'kingofthehill') {
+    chessGame = new Chess({ variant: 'kingofthehill' });
+  } else if (variant === 'threecheck') {
+    chessGame = new Chess({ variant: 'threecheck' });
+  } else {
+    chessGame = new Chess();
+  }
+  
   game.reset();
-  board.setPosition(FEN.start, false);
+  game.chessGame = chessGame; // Store for reference
+  
+  // Set up board with correct starting position
+  let startFEN;
+  if (variant === 'chess960') {
+    // For Chess960, we need to set up the position differently
+    // chess960 starts with random piece placement but same king positions
+    // We'll use the default FEN and let chess960 handle it
+    startFEN = chessGame.fen();
+  } else {
+    startFEN = FEN.start;
+  }
+  
+  board.setPosition(startFEN, false);
   clearHighlights();
   gameOver = false;
   pendingDrawOffer = false;
-
+  
   elements.status.textContent = 'New game started';
   elements.status.className = 'status';
   elements.drawBtn.textContent = 'Offer Draw';
   elements.drawBtn.onclick = offerDraw;
   elements.newGameBtn.style.display = 'none';
-
+  
   updateStatus();
   board.enableMoveInput(handleMoveInput);
-
+  
   // Owner sends initial state
   if (Free4TalkClient.isOwner()) {
     sendGameState();
+    startClock();
   }
 }
 
@@ -576,12 +676,55 @@ async function init() {
   elements.drawBtn.onclick = offerDraw;
   elements.resignBtn.onclick = resign;
   elements.newGameBtn.onclick = newGame;
+  elements.timeControl.onchange = onTimeControlChange;
+  elements.chessVariant.onchange = onVariantChange;
   elements.newGameBtn.style.display = 'none';
 
   // Notify Free4Talk we're ready
-  Free4TalkClient.sendReady();
-}
+    Free4TalkClient.sendReady();
+  }
 
-// Start the app
+  /** Handle time control change */
+  function onTimeControlChange() {
+    const selected = elements.timeControl.value;
+    timeControl = selected;
+  
+    if (selected === 'custom') {
+      // Prompt for custom time control
+      const minutes = prompt('Enter minutes per player:');
+      if (minutes && !isNaN(minutes)) {
+        const seconds = parseInt(minutes) * 60;
+        clockTime.white = seconds;
+        clockTime.black = seconds;
+        updateStatus();
+      }
+    } else {
+      // Parse time control (e.g., "5+3" means 5 minutes + 3 second increment)
+      const parts = selected.split('+');
+      if (parts.length === 2) {
+        const baseMinutes = parseInt(parts[0]);
+        const increment = parseInt(parts[1]);
+        const baseSeconds = baseMinutes * 60;
+        clockTime.white = baseSeconds;
+        clockTime.black = baseSeconds;
+        // Store increment for future use
+        clockIncrement = increment;
+      }
+    }
+  
+    // Restart clock with new time control
+    stopClock();
+    startClock();
+  }
+
+
+  /** Handle variant change */
+  function onVariantChange() {
+    // Variant change requires a new game
+    // Just update the display; newGame() will use the selected variant
+    updateStatus();
+  }
+
+  /** Start the app */
 init();
 export { init, newGame };

@@ -302,6 +302,19 @@
       <button id="drawBtn" class="btn btn-secondary" disabled>Offer Draw</button>
       <button id="resignBtn" class="btn btn-danger" disabled>Resign</button>
       <button id="newGameBtn" class="btn btn-success" disabled>New Game</button>
+      <select id="timeControl" class="btn btn-secondary" disabled>
+        <option value="1+0">1+0</option>
+        <option value="3+0">3+0</option>
+        <option value="5+3">5+3</option>
+        <option value="10+0">10+0</option>
+        <option value="custom">Custom</option>
+      </select>
+      <select id="chessVariant" class="btn btn-secondary" disabled>
+        <option value="standard">Standard</option>
+        <option value="chess960">Chess960</option>
+        <option value="kingofthehill">King of the Hill</option>
+        <option value="threecheck">Three Check</option>
+      </select>
     </div>
     
     <details class="game-info">
@@ -313,6 +326,11 @@
       <div class="info-row">
         <span class="info-label">PGN:</span>
         <span id="pgn" class="info-value">-</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Clock:</span>
+        <span id="clockWhite" class="info-value">5:00</span>
+        <span id="clockBlack" class="info-value">5:00</span>
       </div>
     </details>
   </div>
