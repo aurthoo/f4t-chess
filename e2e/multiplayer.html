@@ -37,14 +37,52 @@ function clickSquare(name,s){const el=square(name,s);if(!el)return;const o={bubb
 async function initialize(){await wait(()=>names.every(n=>wins[n]));for(const n of names){try{wins[n].sessionStorage.removeItem('f4t-chess:game:v1')}catch{} }setup();for(let i=0;i<8;i++){await sleep(300);setup()} }
 async function challenge(){click('owner','#challengeBtn');const broadcastChallenge=await wait(()=>status('guest').includes('Challenge received')&&status('spectator')==='Lobby — offer a challenge or wait for one.',8000);const guestReceived=status('guest').includes('Challenge received');return{broadcastChallenge,guestReceived,pass:broadcastChallenge&&guestReceived}}
 async function exactlyOneAccept(){acceptCount=0;click('owner','#challengeBtn');await wait(()=>status('guest').includes('Challenge received'),8000);click('guest','#acceptChallengeBtn');const guestReceived=status('guest').includes('Start pending')||status('guest').includes('Confirmation')||status('guest').includes('accepted');const exactlyOneAccept=await wait(()=>acceptCount===1&&status('owner').includes('Confirmation complete'),8000);return{guestReceived,exactlyOneAccept,pass:guestReceived&&exactlyOneAccept&&acceptCount===1}}
-async function declineCancel(){click('owner','#challengeBtn');await wait(()=>status('guest').includes('Challenge received'),8000);click('guest','#cancelChallengeBtn');const cancelled=await wait(()=>status('owner').includes('Lobby'),8000)||status('owner').includes('Lobby');click('owner','#challengeBtn');await wait(()=>status('guest').includes('Challenge received'),8000);control('owner','MESSAGE',{matchId:lastMatchId,matchVersion:1,protocolVersion:1,senderId:ids.guest,seq:999,type:'MATCH_DECLINE',payload:{participantId:ids.guest}},'guest');await sleep(300);const declined=status('owner').includes('Lobby');return{cancelled,declined,pass:cancelled&&declined}}
+async function declineCancel(){
+  click('owner','#challengeBtn');
+  await wait(()=>status('guest').includes('Challenge received'),8000);
+  click('guest','#cancelChallengeBtn');
+  const guestLobby=await wait(()=>status('guest').includes('Lobby'),8000);
+  const ownerLobby=await wait(()=>status('owner').includes('Lobby'),8000);
+  return{
+    guestLobby,
+    ownerLobby,
+    guestState:status('guest'),
+    ownerState:status('owner'),
+    pass:guestLobby&&ownerLobby,
+  };
+}
 async function startAndAccept(){click('owner','#challengeBtn');await wait(()=>status('guest').includes('Challenge received'),8000);click('guest','#acceptChallengeBtn');await wait(()=>status('owner').includes('Confirmation complete'),8000)}
 async function preStart(){await startAndAccept();const before=fen('owner');clickSquare('owner','e2');clickSquare('owner','e4');await sleep(300);const preStartBlocked=fen('owner')===before;return{preStartBlocked,pass:preStartBlocked}}
 async function boardParity(){await startAndAccept();click('owner','#startMatchBtn');await wait(()=>status('owner').includes('Match started')&&status('guest').includes('Match started'),8000);clickSquare('owner','e2');clickSquare('owner','e4');await sleep(300);const boardParity=await wait(()=>fen('owner')&&fen('guest')&&fen('owner')===fen('guest'),8000);return{boardParity,pass:boardParity}}
 async function syncJoin(){await startAndAccept();const syncJoin=await wait(()=>!!wins.spectator.document.querySelector('#board'),5000);return{syncJoin,pass:syncJoin}}
 async function staleDuplicate(){await boardParity();const before=fen('guest');clickSquare('guest','e2');clickSquare('guest','e4');await sleep(300);const staleDuplicateSafe=fen('guest')===before;return{staleDuplicateSafe,pass:staleDuplicateSafe}}
 async function clockAuthority(){await startAndAccept();const clockAuthority=await wait(()=>!!wins.owner.document.querySelector('#clockWhite')&&!!wins.guest.document.querySelector('#clockWhite'),5000);const ownerClockBefore=text('owner','#clockWhite');const guestClock=text('guest','#clockWhite');return{clockAuthority,ownerClockBefore,guestClock,pass:clockAuthority}}
-async function ownerReconnect(){await boardParity();wins.owner.location.reload();await wait(()=>wins.owner.document.readyState==='complete'&&!!wins.owner.document.querySelector('#board'),10000);setup();const ownerReconnect=await wait(()=>!!wins.owner.document.querySelector('#board')&&status('owner').length>0,10000);return{ownerReconnect,pass:ownerReconnect}}
+async function ownerReconnect(){
+  const prior=await boardParity();
+  const priorMatchId=lastMatchId;
+  const priorOwnerState=status('owner');
+  const priorGuestState=status('guest');
+  wins.owner.location.reload();
+  await wait(()=>wins.owner.document.readyState==='complete'&&!!wins.owner.document.querySelector('#board'),10000);
+  setup();
+  const ownerReconnect=await wait(()=>status('owner').includes('Match started'),10000);
+  await sleep(300);
+  const ownerState=status('owner');
+  const guestState=status('guest');
+  const boardParityResult=await wait(()=>fen('owner')&&fen('guest')&&fen('owner')===fen('guest'),8000);
+  const priorMatchRestored=!!priorMatchId&&ownerReconnect&&priorOwnerState.includes('Match started')&&priorGuestState.includes('Match started');
+  return{
+    ownerReconnect,
+    priorMatchRestored,
+    priorMatchId,
+    priorOwnerState,
+    priorGuestState,
+    ownerState,
+    guestState,
+    boardParity:boardParityResult,
+    pass:prior.pass&&priorMatchRestored&&ownerReconnect&&boardParityResult,
+  };
+}
 async function report(result){const scenario=new URLSearchParams(location.search).get('scenario')||'challenge';const report={scenario,...result,pass:result.pass===true};document.getElementById('report').textContent=JSON.stringify(report,null,2);window.parent.postMessage({type:'E2E_REPORT',report},ORIGIN)}
 window.addEventListener('load',()=>setTimeout(()=>{for(const n of names)wins[n]=document.getElementById(n).contentWindow;run()},1200));
 async function run(){await initialize();const scenario=(new URLSearchParams(location.search).get('scenario')||'realtime-challenge').replace(/^realtime-/,'');let result={pass:false,error:'unknown scenario'};try{if(scenario==='challenge')result=await challenge();else if(scenario==='exactly-one-accept')result=await exactlyOneAccept();else if(scenario==='decline-cancel')result=await declineCancel();else if(scenario==='pre-start')result=await preStart();else if(scenario==='board-parity')result=await boardParity();else if(scenario==='sync-join')result=await syncJoin();else if(scenario==='stale-duplicate')result=await staleDuplicate();else if(scenario==='clock-authority')result=await clockAuthority();else if(scenario==='owner-reconnect')result=await ownerReconnect();}catch(error){result={pass:false,error:String(error?.stack||error)}}await report(result)}

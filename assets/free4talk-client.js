@@ -310,7 +310,17 @@ const Free4TalkClient = (function () {
 })();
 
 // Export for ES modules
-export { Free4TalkClient };
+const DISPLAY_MODE = {
+  NORMAL: 'NORMAL',
+  MINIMIZED: 'MINIMIZED',
+};
+const ROLE = {
+  OWNER: 'OWNER',
+  GUEST: 'GUEST',
+  SPECTATOR: 'SPECTATOR',
+};
+
+export { Free4TalkClient, DISPLAY_MODE, ROLE };
 
 // Export for CommonJS
 if (typeof module !== 'undefined' && module.exports) {

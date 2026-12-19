@@ -178,6 +178,8 @@ test('realtime acceptance: exactly one accept', async ({ page }) => {
 test('realtime acceptance: decline/cancel', async ({ page }) => {
   const data = await realtimeAcceptance(page, 'decline-cancel');
   expect(data.pass).toBe(true);
+  expect(data.guestLobby).toBe(true);
+  expect(data.ownerLobby).toBe(true);
 });
 
 test('realtime acceptance: pre-start move blocking', async ({ page }) => {
@@ -214,4 +216,6 @@ test('realtime acceptance: owner reconnect', async ({ page }) => {
   const data = await realtimeAcceptance(page, 'owner-reconnect');
   expect(data.pass).toBe(true);
   expect(data.ownerReconnect).toBe(true);
+  expect(data.priorMatchRestored).toBe(true);
+  expect(data.boardParity).toBe(true);
 });

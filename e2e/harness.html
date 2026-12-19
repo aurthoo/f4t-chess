@@ -558,7 +558,9 @@ async function run() {
 }
 
 window.addEventListener('message', (event) => {
-  if (event.origin !== ORIGIN || event.data?.type !== 'E2E_REPORT') return;
+  if (event.origin !== ORIGIN ||
+      event.source !== frame.contentWindow ||
+      event.data?.type !== 'E2E_REPORT') return;
   document.getElementById('report').textContent = JSON.stringify(event.data.report, null, 2);
 });
 run();
