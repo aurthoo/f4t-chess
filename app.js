@@ -31,6 +31,7 @@ let gameOver = false;
 let clockTime = { white: 5 * 60, black: 5 * 60 }; // 5 minutes each in seconds
 let clockInterval = null;
 let isRunning = false;
+let isSpectator = false;
 let timeControl = '1+0';
 let chessVariant = 'standard'; // standard, chess960, kingofthehill, threecheck
 
@@ -651,6 +652,18 @@ async function init() {
     // If we're a guest and board is ready, request sync
     if (Free4TalkClient.isGuest() && board) {
       requestSync();
+    }
+    // Check if this is a spectator joining
+    const me = Free4TalkClient.getState().me;
+    if (me && me.role === 'SPECTATOR' && !isSpectator) {
+      // Offer spectator mode
+      isSpectator = true;
+      elements.status.textContent = 'Joined as spectator';
+      elements.status.className = 'status';
+      board.disableMoveInput();
+      elements.newGameBtn.style.display = 'none';
+      elements.rematchBtn.style.display = 'none';
+      elements.pgnExportBtn.style.display = 'none';
     }
   });
 
