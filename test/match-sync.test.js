@@ -96,3 +96,91 @@ test('a stale snapshot cannot regress move sequence', () => {
   }), false);
   assert.equal(gameState.getSequence(), 5);
 });
+
+test('active match MOVE transport reaches owner and publishes snapshot', () => {
+  const gameState = new GameState();
+  const sent = [];
+  Free4TalkClient.broadcast = message => sent.push(message);
+  const network = new NetworkManager(
+    gameState,
+    boardUI,
+    clock,
+    { playMoveSound() {} },
+    {}
+  );
+  network.setMatchContext({
+    active: true,
+    matchId: 'match-1',
+    participantIds: ['owner', 'guest'],
+    localId: 'owner',
+    isOwner: true,
+    matchState: 'STARTED',
+    assignedPlayers: { white: 'owner', black: 'guest' },
+  });
+  gameState.makeMove({ from: 'e2', to: 'e4' });
+  gameState.incrementSequence();
+
+  network.handleMessage({
+    from: 'guest',
+    data: {
+      matchId: 'match-1',
+      matchVersion: 1,
+      protocolVersion: 1,
+      senderId: 'guest',
+      seq: 2,
+      type: 'MOVE',
+      payload: { from: 'e7', to: 'e5' },
+    },
+  });
+
+  assert.equal(gameState.getHistory().includes('e5'), true);
+  const snapshotEnvelope = sent.find(
+    message => message.type === 'STATE_SNAPSHOT'
+  );
+  assert.ok(snapshotEnvelope);
+  assert.equal(snapshotEnvelope.payload.fen, gameState.getFEN());
+  assert.deepEqual(
+    snapshotEnvelope.payload.history.map(move => move.san),
+    ['e4', 'e5']
+  );
+});
+
+test('active match snapshot transport projects guest state', () => {
+  const ownerState = new GameState();
+  ownerState.makeMove({ from: 'e2', to: 'e4' });
+  const snapshot = ownerState.createMatchSnapshot('STARTED', {
+    white: 300,
+    black: 300,
+  }, 1);
+  const guestState = new GameState();
+  const guestNetwork = new NetworkManager(
+    guestState,
+    boardUI,
+    clock,
+    { playMoveSound() {} },
+    {}
+  );
+  guestNetwork.setMatchContext({
+    active: true,
+    matchId: 'match-1',
+    participantIds: ['owner', 'guest'],
+    localId: 'guest',
+    isOwner: false,
+  });
+
+  guestNetwork.handleMessage({
+    from: 'owner',
+    data: {
+      matchId: 'match-1',
+      matchVersion: 1,
+      protocolVersion: 1,
+      senderId: 'owner',
+      seq: 1,
+      type: 'STATE_SNAPSHOT',
+      payload: snapshot,
+    },
+  });
+
+  assert.equal(guestState.getFEN(), ownerState.getFEN());
+  assert.deepEqual(guestState.getHistory(), ['e4']);
+});
