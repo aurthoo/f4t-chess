@@ -108,6 +108,50 @@ test('broadcast accepts lock one opponent and ignore subsequent accepts', () => 
   }), false);
 });
 
+test('broadcast challenge accepts from exactly one of two eligible guests', () => {
+  const roster = [
+    { id: 'owner', role: 'OWNER' },
+    { id: 'guest-a', role: 'GUEST' },
+    { id: 'guest-b', role: 'GUEST' },
+  ];
+  const ownerSent = [];
+  const owner = new MatchController({
+    localId: 'owner',
+    localRole: 'OWNER',
+    participants: roster,
+    send: envelope => ownerSent.push(envelope),
+  });
+  const match = owner.offerChallenge({ timeControl: '5+0' });
+  const challenge = ownerSent.at(-1);
+
+  const guestASent = [];
+  const guestA = new MatchController({
+    localId: 'guest-a',
+    localRole: 'GUEST',
+    participants: roster,
+    send: envelope => guestASent.push(envelope),
+  });
+  assert.equal(guestA.handleEnvelope(challenge), true);
+  assert.equal(guestA.acceptChallenge(match.matchId, 'guest-a'), true);
+
+  const guestBSent = [];
+  const guestB = new MatchController({
+    localId: 'guest-b',
+    localRole: 'GUEST',
+    participants: roster,
+    send: envelope => guestBSent.push(envelope),
+  });
+  assert.equal(guestB.handleEnvelope(challenge), true);
+  assert.equal(guestB.acceptChallenge(match.matchId, 'guest-b'), true);
+
+  assert.equal(owner.handleEnvelope(guestASent.at(-1)), true);
+  assert.equal(owner.opponentId, 'guest-a');
+  assert.equal(owner.getState(), MATCH_STATES.START_PENDING);
+  assert.equal(owner.handleEnvelope(guestBSent.at(-1)), false);
+  assert.equal(owner.opponentId, 'guest-a');
+  assert.equal(owner.getState(), MATCH_STATES.START_PENDING);
+});
+
 test('decline and cancel return broadcasts to lobby', () => {
   const receiver = new MatchController({ localId: 'guest', localRole: 'GUEST', participants });
   const challenge = {

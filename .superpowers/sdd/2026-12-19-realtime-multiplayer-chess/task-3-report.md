@@ -37,3 +37,9 @@ DONE — match lifecycle state machine, challenge locking, app controls, lobby s
 - Added centralized BoardUI move-input guarding. Board initialization no longer enables input, and `enableMoveInput`/`handleMoveInput` require the app guard (match `STARTED` plus `gameState.canMove()`), preventing app, game-management, or network enable calls from bypassing match and turn gating.
 - Expanded controller tests for emitted envelope validity, guest challenges received by OWNER, broadcast receive/accept locking, decline/cancel, pause/resume/finished, and subsequent accepts.
 - Verification: `npm test` passes all 55 tests and `git diff --check` passes.
+
+## Fix round 2
+
+- Added a controller regression test that broadcasts one OWNER challenge to two distinct eligible GUEST participants, delivers both GUEST accept envelopes to the OWNER, and proves the first accept locks exactly one opponent while the second accept is ignored.
+- The existing controller locking behavior satisfies the scenario; no production-code adjustment was required.
+- Verification: focused `npm test -- test/match-controller.test.js` — 9 passed; full `npm test` — 56 passed.
