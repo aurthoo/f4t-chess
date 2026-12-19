@@ -15,6 +15,7 @@ const { Free4TalkClient } = await import('../assets/free4talk-client.js');
 const { COLOR } = await import('../lib/constants.js');
 
 const boardUI = {
+  projectPosition() {},
   setPosition() {},
   clearHighlights() {},
   highlightLastMove() {},

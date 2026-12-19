@@ -108,7 +108,17 @@ const deps = {
   handleMoveInput: null, // Will be set after creation
 
   // Restore
-  restorePersistedGame: (snapshot) => restorePersistedGame(deps, snapshot),
+  restorePersistedGame: (snapshot) => {
+    const restored = restorePersistedGame(deps, snapshot);
+    if (restored) {
+      const history = gameState.getHistory({ verbose: true });
+      const lastMove = history.length > 0 ? history[history.length - 1] : null;
+      boardUI.projectPosition(gameState.getFEN(), lastMove
+        ? { from: lastMove.from, to: lastMove.to }
+        : null);
+    }
+    return restored;
+  },
 
   // Network callbacks
   applyRemoteNewGame: (data) => applyRemoteNewGame(deps, data),
