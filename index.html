@@ -194,22 +194,54 @@
     }
     
     @media (max-width: 480px) {
-      body {
-        padding: 8px;
-      }
-      
-      .header h1 {
-        font-size: 1.25rem;
-      }
-      
-      .controls {
-        flex-direction: column;
-      }
-      
-      .btn {
-        width: 100%;
-      }
-    }
+          body {
+            padding: 8px;
+          }
+
+          .header h1 {
+            font-size: 1.25rem;
+          }
+
+          .controls {
+            flex-direction: column;
+            gap: 8px;
+          }
+
+          .btn {
+            width: 100%;
+            padding: 12px;
+            font-size: 1rem;
+          }
+
+          .board-wrapper {
+            padding: 10px;
+          }
+
+          #board {
+            max-width: 400px;
+            aspect-ratio: 1;
+          }
+
+          .status-bar {
+            padding: 8px;
+            font-size: 0.8rem;
+          }
+
+          .turn-info,
+          .game-info {
+            font-size: 0.7rem;
+          }
+
+          .game-info {
+            max-height: 100px;
+          }
+        }
+
+        @media (orientation: portrait) and (max-width: 480px) {
+          #board {
+            max-width: 300px;
+          }
+        }
     
     /* Dark mode support */
     @media (prefers-color-scheme: dark) {
@@ -260,6 +292,9 @@
     <div class="status-bar">
       <div id="status" class="status">Connecting to Free4Talk...</div>
       <div id="turn" class="turn-info">Waiting for opponent...</div>
+      <div id="player-profile" style="margin-left: 12px; font-size: 0.8rem; color: #666; white-space: nowrap;">
+        <span id="player-id" style="color: #fff;">????</span>
+      </div>
     </div>
     
     <div class="board-wrapper">
@@ -270,6 +305,29 @@
       <button id="drawBtn" class="btn btn-secondary" disabled>Offer Draw</button>
       <button id="resignBtn" class="btn btn-danger" disabled>Resign</button>
       <button id="newGameBtn" class="btn btn-success" disabled>New Game</button>
+      <button id="rematchBtn" class="btn btn-primary" style="display: none;">Rematch</button>
+      <button id="pgnExportBtn" class="btn btn-secondary" style="display: none;">Export PGN</button>
+      <input type="text" id="chatInput" class="btn btn-secondary" style="flex: 1; border-radius: 4px; padding: 4px; border: 1px solid #ddd; background: transparent; color: #fff; margin-left: 8px; min-width: 120px;" placeholder="gg wp" disabled />
+      <button id="sendChatBtn" class="btn btn-secondary" style="display: none; margin-left: 4px;">Send</button>
+      <div style="display: flex; gap: 4px; align-items: center; margin-left: 8px;">
+        <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 1.2rem;">🙂</button>
+        <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 1.2rem;">🙁</button>
+        <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 1.2rem;">❤️</button>
+        <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 1.2rem;">👍</button>
+      </div>
+      <select id="timeControl" class="btn btn-secondary" disabled>
+        <option value="1+0">1+0</option>
+        <option value="3+0">3+0</option>
+        <option value="5+3">5+3</option>
+        <option value="10+0">10+0</option>
+        <option value="custom">Custom</option>
+      </select>
+      <select id="chessVariant" class="btn btn-secondary" disabled>
+        <option value="standard">Standard</option>
+        <option value="chess960">Chess960</option>
+        <option value="kingofthehill">King of the Hill</option>
+        <option value="threecheck">Three Check</option>
+      </select>
     </div>
     
     <details class="game-info">
@@ -282,7 +340,19 @@
         <span class="info-label">PGN:</span>
         <span id="pgn" class="info-value">-</span>
       </div>
+      <div class="info-row">
+        <span class="info-label">Clock:</span>
+        <span id="clockWhite" class="info-value">5:00</span>
+        <span id="clockBlack" class="info-value">5:00</span>
+      </div>
     </details>
+  </div>
+  <div id="move-list-panel" style="margin-top: 12px; max-height: 200px; overflow-y: auto; font-family: monospace; font-size: 0.75rem; display: none;">
+    <div style="display: flex; justify-content: space-between; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid #ddd;">
+      <span>Move</span>
+      <span>San</span>
+    </div>
+    <div id="move-list" style="height: 100px;"></div>
   </div>
 
   <!-- Load libraries via CDN (ES Modules) -->
@@ -303,5 +373,9 @@
   
   <!-- Main App -->
   <script type="module" src="./app.js"></script>
+  <div id="chat-container" style="margin-top: 12px; max-height: 150px; overflow-y: auto; font-size: 0.75rem; background: #f8f8f8; padding: 8px; border-radius: 4px; display: none;">
+    <div style="font-size: 0.7rem; color: #666;">Chat</div>
+    <div id="chat-messages" style="height: 100px;"></div>
+  </div>
 </body>
 </html>
