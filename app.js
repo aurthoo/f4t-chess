@@ -21,7 +21,7 @@ import {
 } from './lib/persistence.js';
 import { soundManager } from './lib/sound.js';
 import { formatTime, readTimeControlSettings } from './lib/time-controls.js';
-import { cacheElements, updateStatus, updatePlayerIndicators, updateSetupControls } from './lib/ui-setup.js';
+import { cacheElements, updateStatus, updateSetupControls } from './lib/ui-setup.js';
 import { createClockTickHandler, createTimeLossHandler } from './lib/clock-management.js';
 import { applyNewGameState, newGame, offerDraw, cancelDrawOffer, acceptDraw, resign, undoMove, redoMove, exportPGN, currentSettings, persistGame } from './lib/game-management.js';
 import { createMoveInputHandler } from './lib/move-handler.js';
@@ -89,7 +89,6 @@ const deps = {
   // UI functions
   cacheElements,
   updateStatus: () => updateStatus(deps), // Will be wrapped
-  updatePlayerIndicators: (myColor) => updatePlayerIndicators(elements, myColor),
   updateSetupControls: (...args) => updateSetupControls(
     ...(args.length > 0
       ? args
