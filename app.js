@@ -141,6 +141,28 @@ networkManager.uiCallbacks = networkUICallbacks;
 /** Update challenge/lobby UI and pre-start move input. */
 function updateMatchUI() {
   const snapshot = matchController.getSnapshot();
+  if (snapshot.state === MATCH_STATES.STARTED &&
+      snapshot.matchId &&
+      matchController.localId &&
+      snapshot.opponentId) {
+    const ownerId = matchController.localRole === 'OWNER'
+      ? matchController.localId
+      : snapshot.opponentId;
+    const guestId = matchController.localRole === 'GUEST'
+      ? matchController.localId
+      : snapshot.opponentId;
+    networkManager.setMatchContext({
+      active: true,
+      matchId: snapshot.matchId,
+      participantIds: [matchController.localId, snapshot.opponentId],
+      localId: matchController.localId,
+      isOwner: matchController.localRole === 'OWNER',
+      matchState: snapshot.state,
+      assignedPlayers: { white: ownerId, black: guestId },
+    });
+  } else {
+    networkManager.setMatchContext({});
+  }
   const matchStatus = document.getElementById('match-status');
   const challengeBtn = document.getElementById('challengeBtn');
   const acceptBtn = document.getElementById('acceptChallengeBtn');
