@@ -706,6 +706,14 @@ async function init() {
   elements.resignBtn.onclick = resign;
   elements.newGameBtn.onclick = newGame;
   elements.rematchBtn.onclick = rematch;
+  // Emoji reaction handlers
+  const emojiButtons = document.querySelectorAll("#chat-container + div > div > button");
+  // Actually, emojis are in the controls div - use a different approach
+  const emojiReactions = ["🙂", "🙁", "❤️", "👍"];
+  // Emoji reactions will be sent as chat messages with special format
+  elements.chatInput.disabled = true;
+  setTimeout(() => { elements.chatInput.disabled = false; }, 100);
+}
   elements.sendChatBtn.onclick = sendChat;
   elements.timeControl.onchange = onTimeControlChange;
   elements.chessVariant.onchange = onVariantChange;
