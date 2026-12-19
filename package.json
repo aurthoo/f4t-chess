@@ -6,7 +6,13 @@
   "scripts": {
     "dev": "npx serve . -p 3456",
     "test": "node --test",
-    "test:e2e": "playwright test"
+    "test:unit": "node --test",
+    "check": "npm run test:unit",
+    "test:e2e": "playwright test",
+    "test:all": "npm run test:unit && npm run test:e2e",
+    "test:clock-trace": "playwright test e2e/multiplayer.spec.js -g \"diagnostic realtime clock trace harness\"",
+    "test:reconnect": "playwright test e2e/multiplayer.spec.js -g \"realtime acceptance: owner reconnect\"",
+    "serve:e2e": "python3 -m http.server 6969 --bind 127.0.0.1"
   },
   "keywords": [
     "chess",
