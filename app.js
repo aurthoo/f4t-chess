@@ -406,7 +406,8 @@ function readTimeControlSettings() {
   }
   const parsed = parseTimeControl(selected);
   if (parsed) return { ...parsed, label: selected };
-  return { base: 5 * 60, increment: 0, label: '1+0' };
+  // Default to unlimited time when no specific time control is selected
+  return { base: Infinity, increment: 0, label: 'unlimited', unlimited: true };
 }
 
 /** Build the settings needed by the persistence snapshot. */
@@ -417,6 +418,7 @@ function currentSettings() {
     timeControl: settings.label,
     base: settings.base,
     increment: settings.increment,
+    unlimited: settings.unlimited,
   };
 }
 
@@ -472,6 +474,8 @@ function restorePersistedGame(snapshot) {
         (Number.isFinite(snapshot.base) ? snapshot.base : 300) / 60
       );
     }
+    // Restore the unlimited flag from the saved snapshot
+    clock.setUnlimited(snapshot.unlimited ?? false);
   }
 
   if (gameState.isSpectator) {
@@ -546,7 +550,7 @@ function applyNewGameState({
   white = base,
   black = base,
   announce = true,
-  unlimited = false,
+  unlimited = true,
 }) {
   hasRestoredGame = false;
   undoRedo.reset();
