@@ -38,9 +38,6 @@ const elements = {};
 // Core modules
 const gameState = new GameState();
 const undoRedo = new UndoRedo(gameState);
-undoRedo.onChange = () => {
-  updateSetupControls();
-};
 const boardUI = new BoardUI();
 const clock = new Clock();
 const matchController = new MatchController({
@@ -93,10 +90,15 @@ const deps = {
   cacheElements,
   updateStatus: () => updateStatus(deps), // Will be wrapped
   updatePlayerIndicators: (myColor) => updatePlayerIndicators(elements, myColor),
-  updateSetupControls: () => updateSetupControls(elements, gameState.isSpectator, clock.isArmed() && !gameState.gameOver, gameState.gameOver, undoRedo.canUndo(), undoRedo.canRedo()),
+  updateSetupControls: (...args) => updateSetupControls(
+    ...(args.length > 0
+      ? args
+      : [elements, gameState.isSpectator, clock.isArmed() && !gameState.gameOver, gameState.gameOver, undoRedo.canUndo(), undoRedo.canRedo()])
+  ),
 
   // Game management functions
   applyNewGameState: (config, announce) => applyNewGameState(deps, config, announce),
+  resetGameState: (config, announce) => deps.applyNewGameState(config, announce),
   newGame: () => newGame(deps),
   offerDraw: () => offerDraw(deps),
   cancelDrawOffer: () => cancelDrawOffer(deps),
@@ -129,6 +131,17 @@ const deps = {
 
   // Custom minutes for custom time control
   customMinutes: null,
+};
+
+undoRedo.onChange = () => {
+  deps.updateSetupControls(
+    elements,
+    gameState.isSpectator,
+    clock.isArmed() && !gameState.gameOver,
+    gameState.gameOver,
+    undoRedo.canUndo(),
+    undoRedo.canRedo()
+  );
 };
 
 // Create move input handler
