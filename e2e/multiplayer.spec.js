@@ -136,3 +136,20 @@ test('resign E2E', async ({ page }) => {
   expect(data.resetToInitial).toBe(true);
   expect(data.afterRows).toHaveLength(0);
 });
+
+test('diagnostic realtime clock trace harness', async ({ page }) => {
+  await page.goto('/test-fixtures/clock-trace-harness.html');
+  await page.waitForFunction(() => {
+    const text = document.getElementById('report')?.textContent || '';
+    try {
+      const report = JSON.parse(text);
+      return typeof report.pass === 'boolean';
+    } catch {
+      return false;
+    }
+  }, null, { timeout: 30000 });
+  const report = await page.evaluate(() => window.clockTraceReport);
+  expect(report.diagnostic).toBe(true);
+  expect(Array.isArray(report.trace)).toBe(true);
+  expect(report.trace.length).toBeGreaterThan(0);
+});
