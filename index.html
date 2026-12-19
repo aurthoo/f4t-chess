@@ -86,6 +86,35 @@
       color: #666;
     }
 
+    .player-colors {
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-left: 16px;
+      padding: 4px 10px;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      white-space: nowrap;
+    }
+
+    .player-color {
+      display: inline-block;
+      margin: 0 6px;
+    }
+
+    .player-color.me {
+      color: #4caf50;
+    }
+
+    .player-color.opponent {
+      color: #ff9800;
+    }
+
+    .player-color-value {
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
     /* Turn indicator with colored dot */
     .turn-indicator {
       display: inline-flex;
@@ -592,10 +621,14 @@
       <div class="subtitle">Free4Talk Multiplayer</div>
     </header> -->
 
-    <div class="status-bar">
+    <!-- <div class="status-bar">
       <div id="status" class="status">Connecting...</div>
-      <div id="turn" class="turn-info">Waiting for opponent...</div>
-    </div>
+      <div id="turn" class="turn-info">Waiting...</div>
+      <div class="player-colors">
+        <div id="player-color" class="player-color me">You: <span id="player-color-value">?</span></div>
+        <div id="opponent-color" class="player-color opponent">Opponent: <span id="opponent-color-value">?</span></div>
+      </div>
+    </div> -->
 
     <div class="board-wrapper">
       <div id="board"></div>
