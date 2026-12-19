@@ -10,7 +10,12 @@ import { COLOR, resultForWinner } from './lib/constants.js';
 import { GameState } from './lib/game-state.js';
 import { MoveListManager } from './lib/move-list.js';
 import { NetworkManager } from './lib/network.js';
-import { loadSnapshot, createSnapshot, saveSnapshot, restoreSnapshot } from './lib/persistence.js';
+import {
+  loadSnapshot,
+  createSnapshot,
+  saveSnapshot,
+  restoreSnapshot,
+} from './lib/persistence.js';
 import { soundManager } from './lib/sound.js';
 
 // DOM elements cache
@@ -32,13 +37,21 @@ const elements = {
   moveListDiv: null,
   moveListPanel: null,
   playerId: null,
+  playerColor: null,
+  opponentColor: null,
 };
 
 // Core modules
 const gameState = new GameState();
 const boardUI = new BoardUI();
 const clock = new Clock();
-const networkManager = new NetworkManager(gameState, boardUI, clock, soundManager, {});
+const networkManager = new NetworkManager(
+  gameState,
+  boardUI,
+  clock,
+  soundManager,
+  {}
+);
 const moveListManager = new MoveListManager(
   null, // will be set after DOM ready
   null,
@@ -69,6 +82,8 @@ function cacheElements() {
   elements.moveListDiv = document.getElementById('move-list');
   elements.moveListPanel = document.getElementById('move-list-panel');
   elements.playerId = document.getElementById('player-id');
+  elements.playerColor = document.getElementById('player-color-value');
+  elements.opponentColor = document.getElementById('opponent-color-value');
 
   // Initialize move list manager with DOM elements
   moveListManager.moveListDiv = elements.moveListDiv;
@@ -78,7 +93,15 @@ function cacheElements() {
 /** Update UI status display */
 function updateStatus() {
   const turn = gameState.getTurnColor();
-  elements.turn.textContent = `${turn === COLOR.white ? 'White' : 'Black'} to move`;
+  const isMyTurn = turn === gameState.myColor;
+  elements.turn.innerHTML = `
+    <span class="turn-indicator">
+      <span class="turn-dot ${turn}-turn"></span>
+      ${turn === COLOR.white ? 'White' : 'Black'} to move${
+    isMyTurn ? ' (your turn)' : ''
+  }
+    </span>
+  `;
 
   // Update clock display
   const time = gameState.getClockTime();
@@ -88,7 +111,7 @@ function updateStatus() {
   }
 
   if (gameState.isCheck()) {
-    elements.turn.textContent += ' (Check!)';
+    elements.turn.querySelector('.turn-indicator').textContent += ' (Check!)';
     // Highlight king in check
     const kingSquare = gameState.getKingSquare();
     if (kingSquare) {
@@ -100,6 +123,23 @@ function updateStatus() {
 
   elements.pgn.textContent = gameState.getPGN();
   elements.fen.textContent = gameState.getFEN();
+}
+
+/** Update the player color indicators (You: White/Black, Opponent: Black/White). */
+function updatePlayerIndicators() {
+  const myColor = gameState.myColor;
+  const opponentColor = myColor === COLOR.white ? COLOR.black : COLOR.white;
+
+  if (elements.playerColor) {
+    elements.playerColor.textContent = myColor
+      ? myColor.charAt(0).toUpperCase() + myColor.slice(1)
+      : '?';
+  }
+  if (elements.opponentColor) {
+    elements.opponentColor.textContent = opponentColor
+      ? opponentColor.charAt(0).toUpperCase() + opponentColor.slice(1)
+      : '?';
+  }
 }
 
 let lastMovePlayed = false;
@@ -168,8 +208,10 @@ function handleMoveInput(event) {
 /** Clock tick callback */
 function onClockTick(whiteTime, blackTime) {
   gameState.setClockTime(whiteTime, blackTime);
-  if (elements.clockWhite) elements.clockWhite.textContent = formatTime(whiteTime);
-  if (elements.clockBlack) elements.clockBlack.textContent = formatTime(blackTime);
+  if (elements.clockWhite)
+    elements.clockWhite.textContent = formatTime(whiteTime);
+  if (elements.clockBlack)
+    elements.clockBlack.textContent = formatTime(blackTime);
 
   // The owner is the clock authority; keep the opponent aligned.
   if (Free4TalkClient.isOwner()) {
@@ -206,7 +248,7 @@ const networkUICallbacks = {
     moveListManager.render();
     persistGame();
   },
-  onMoveApplied: (move) => {
+  onMoveApplied: move => {
     updateStatus();
     moveListManager.render();
     persistGame();
@@ -229,7 +271,7 @@ const networkUICallbacks = {
     elements.drawBtn.textContent = 'Accept Draw';
     elements.drawBtn.onclick = acceptDraw;
   },
-  onDrawResponse: (accept) => {
+  onDrawResponse: accept => {
     elements.drawBtn.textContent = 'Offer Draw';
     elements.drawBtn.onclick = offerDraw;
 
@@ -248,7 +290,7 @@ const networkUICallbacks = {
       elements.status.className = 'status';
     }
   },
-  onOpponentResign: (winner) => {
+  onOpponentResign: winner => {
     const winnerText = winner === COLOR.white ? 'White' : 'Black';
     elements.status.textContent = `Opponent resigned. ${winnerText} wins!`;
     elements.status.className = 'status game-over';
@@ -260,10 +302,12 @@ const networkUICallbacks = {
     persistGame(resultForWinner(winner), 'resignation');
   },
   onClockState: (white, black) => {
-    if (elements.clockWhite) elements.clockWhite.textContent = formatTime(white);
-    if (elements.clockBlack) elements.clockBlack.textContent = formatTime(black);
+    if (elements.clockWhite)
+      elements.clockWhite.textContent = formatTime(white);
+    if (elements.clockBlack)
+      elements.clockBlack.textContent = formatTime(black);
   },
-  onNewGame: (data) => applyRemoteNewGame(data),
+  onNewGame: data => applyRemoteNewGame(data),
   onDrawOffer: () => {
     elements.status.textContent = 'Draw offered...';
     elements.status.className = 'status draw-offer';
@@ -276,7 +320,7 @@ const networkUICallbacks = {
     elements.drawBtn.textContent = 'Offer Draw';
     elements.drawBtn.onclick = offerDraw;
   },
-  onResign: (winner) => {
+  onResign: winner => {
     const winnerText = winner === COLOR.white ? 'White' : 'Black';
     elements.status.textContent = `You resigned. ${winnerText} wins!`;
     elements.status.className = 'status game-over';
@@ -317,13 +361,21 @@ function resign() {
 /** Read the current time-control selection, including custom minutes. */
 function readTimeControlSettings() {
   const selected = elements.timeControl.value;
+  if (selected === 'unlimited') {
+    return {
+      base: Infinity,
+      increment: 0,
+      label: 'unlimited',
+      unlimited: true,
+    };
+  }
   if (selected === 'custom') {
     const base = (customMinutes ?? 5) * 60;
     return { base, increment: 0, label: 'custom' };
   }
   const parsed = parseTimeControl(selected);
   if (parsed) return { ...parsed, label: selected };
-  return { base: 99999 * 60, increment: 0, label: '1+0' };
+  return { base: 5 * 60, increment: 0, label: '1+0' };
 }
 
 /** Build the settings needed by the persistence snapshot. */
@@ -339,7 +391,13 @@ function currentSettings() {
 
 /** Save the current position, clocks, sequence, and settings. */
 function persistGame(result = null, reason = null) {
-  const snapshot = createSnapshot(gameState, clock, currentSettings(), result, reason);
+  const snapshot = createSnapshot(
+    gameState,
+    clock,
+    currentSettings(),
+    result,
+    reason
+  );
   saveSnapshot(sessionStorage, snapshot);
 }
 
@@ -362,13 +420,25 @@ function restorePersistedGame(snapshot) {
     boardUI.highlightLastMove(last.from, last.to);
   }
 
-  if (snapshot.variant && Array.from(elements.chessVariant.options).some((o) => o.value === snapshot.variant)) {
+  if (
+    snapshot.variant &&
+    Array.from(elements.chessVariant.options).some(
+      o => o.value === snapshot.variant
+    )
+  ) {
     elements.chessVariant.value = snapshot.variant;
   }
-  if (snapshot.timeControl && Array.from(elements.timeControl.options).some((o) => o.value === snapshot.timeControl)) {
+  if (
+    snapshot.timeControl &&
+    Array.from(elements.timeControl.options).some(
+      o => o.value === snapshot.timeControl
+    )
+  ) {
     elements.timeControl.value = snapshot.timeControl;
     if (snapshot.timeControl === 'custom') {
-      customMinutes = Math.round((Number.isFinite(snapshot.base) ? snapshot.base : 300) / 60);
+      customMinutes = Math.round(
+        (Number.isFinite(snapshot.base) ? snapshot.base : 300) / 60
+      );
     }
   }
 
@@ -386,7 +456,9 @@ function restorePersistedGame(snapshot) {
     const details = gameState.getGameOverDetails();
     const result = snapshot.result || details?.result;
     const reason = snapshot.reason || details?.reason;
-    elements.status.textContent = result ? gameOverMessage(result, reason) : 'Game over';
+    elements.status.textContent = result
+      ? gameOverMessage(result, reason)
+      : 'Game over';
     elements.status.className = 'status game-over';
     elements.newGameBtn.style.display = 'inline-block';
     elements.rematchBtn.style.display = 'inline-block';
@@ -397,7 +469,10 @@ function restorePersistedGame(snapshot) {
     elements.newGameBtn.style.display = 'none';
     elements.rematchBtn.style.display = 'none';
     elements.pgnExportBtn.style.display = 'none';
-    elements.status.textContent = gameState.getTurnColor() === gameState.myColor ? 'Your turn' : 'Opponent turn';
+    elements.status.textContent =
+      gameState.getTurnColor() === gameState.myColor
+        ? 'Your turn'
+        : 'Opponent turn';
     elements.status.className = 'status';
   }
 
@@ -435,6 +510,7 @@ function applyNewGameState({
   white = base,
   black = base,
   announce = true,
+  unlimited = false,
 }) {
   hasRestoredGame = false;
   const startFEN = gameState.initializeVariant(variant);
@@ -445,6 +521,7 @@ function applyNewGameState({
   gameState.pendingDrawOffer = false;
 
   clock.reset(white, black, increment);
+  clock.setUnlimited(unlimited);
   gameState.setClockTime(white, black);
   gameState.setClockIncrement(increment);
 
@@ -459,7 +536,15 @@ function applyNewGameState({
   updateStatus();
 
   if (announce && !gameState.isSpectator) {
-    networkManager.sendNewGame({ variant, timeControl, base, increment, white, black });
+    networkManager.sendNewGame({
+      variant,
+      timeControl,
+      base,
+      increment,
+      white,
+      black,
+      unlimited,
+    });
   }
 
   if (gameState.isSpectator) {
@@ -491,12 +576,16 @@ function resetGameState(config, announce = true) {
 function newGame() {
   if (gameState.isSpectator) return;
   const settings = readTimeControlSettings();
-  resetGameState({
-    variant: elements.chessVariant.value,
-    timeControl: settings.label,
-    base: settings.base,
-    increment: settings.increment,
-  }, true);
+  resetGameState(
+    {
+      variant: elements.chessVariant.value,
+      timeControl: settings.label,
+      base: settings.base,
+      increment: settings.increment,
+      unlimited: settings.unlimited,
+    },
+    true
+  );
 }
 
 /** Rematch: start a fresh game with the same opponent. */
@@ -534,29 +623,49 @@ function exportPGN() {
 
 /** Apply a NEW_GAME received from the opponent. */
 function applyRemoteNewGame(data) {
-  if (data.variant && Array.from(elements.chessVariant.options).some((o) => o.value === data.variant)) {
+  if (
+    data.variant &&
+    Array.from(elements.chessVariant.options).some(
+      o => o.value === data.variant
+    )
+  ) {
     elements.chessVariant.value = data.variant;
   }
-  if (data.timeControl && Array.from(elements.timeControl.options).some((o) => o.value === data.timeControl)) {
+  if (
+    data.timeControl &&
+    Array.from(elements.timeControl.options).some(
+      o => o.value === data.timeControl
+    )
+  ) {
     elements.timeControl.value = data.timeControl;
     if (data.timeControl === 'custom') {
-      customMinutes = Math.round((Number.isFinite(data.base) ? data.base : 300) / 60);
+      customMinutes = Math.round(
+        (Number.isFinite(data.base) ? data.base : 300) / 60
+      );
     }
   }
 
-  const base = Number.isFinite(data.base) ? data.base : Number.isFinite(data.white) ? data.white : 5 * 60;
+  const base = Number.isFinite(data.base)
+    ? data.base
+    : Number.isFinite(data.white)
+    ? data.white
+    : 5 * 60;
   const increment = Number.isFinite(data.increment) ? data.increment : 0;
   const white = Number.isFinite(data.white) ? data.white : base;
   const black = Number.isFinite(data.black) ? data.black : base;
 
-  resetGameState({
-    variant: data.variant || 'standard',
-    timeControl: data.timeControl || '1+0',
-    base,
-    increment,
-    white,
-    black,
-  }, false);
+  resetGameState(
+    {
+      variant: data.variant || 'standard',
+      timeControl: data.timeControl || '1+0',
+      base,
+      increment,
+      white,
+      black,
+      unlimited: data.unlimited === true,
+    },
+    false
+  );
 }
 
 /** Handle time control change (applies to the next new game). */
@@ -620,11 +729,15 @@ async function init() {
   clock.onTimeLoss(onTimeLoss);
 
   // Set up Free4Talk event handlers
-  Free4TalkClient.on('me', (me) => {
+  Free4TalkClient.on('me', me => {
     console.log('My info:', me);
     // Set color based on role: Owner = White, Guest = Black, Spectator = none.
     const isSpectator = me.role === Free4TalkClient.ROLE.SPECTATOR;
-    gameState.myColor = isSpectator ? null : (me.role === Free4TalkClient.ROLE.OWNER ? COLOR.white : COLOR.black);
+    gameState.myColor = isSpectator
+      ? null
+      : me.role === Free4TalkClient.ROLE.OWNER
+      ? COLOR.white
+      : COLOR.black;
     networkManager.setMyColor(gameState.myColor);
 
     // Update player ID display
@@ -632,12 +745,22 @@ async function init() {
       elements.playerId.textContent = me.id.substring(0, 8) + '...';
     }
 
+    updatePlayerIndicators();
+
     // Spectators view from White's orientation but never control the board.
-    boardUI.init('board', isSpectator ? COLOR.white : gameState.myColor, handleMoveInput);
+    boardUI.init(
+      'board',
+      isSpectator ? COLOR.white : gameState.myColor,
+      handleMoveInput
+    );
     updateStatus();
 
     // Restore the last game before a NEW_GAME (if one is queued) takes over.
-    if (persistedSnapshot && !hasRestoredGame && restorePersistedGame(persistedSnapshot)) {
+    if (
+      persistedSnapshot &&
+      !hasRestoredGame &&
+      restorePersistedGame(persistedSnapshot)
+    ) {
       persistedSnapshot = null;
     }
 
@@ -649,7 +772,7 @@ async function init() {
     }
   });
 
-  Free4TalkClient.on('participant-list', (list) => {
+  Free4TalkClient.on('participant-list', list => {
     console.log('Participants:', list);
     const isSpectator = Free4TalkClient.isSpectator();
 
@@ -670,13 +793,14 @@ async function init() {
       updateSetupControls();
       if (!gameState.gameOver) {
         const turn = gameState.getTurnColor();
-        elements.status.textContent = turn === gameState.myColor ? 'Your turn' : 'Opponent turn';
+        elements.status.textContent =
+          turn === gameState.myColor ? 'Your turn' : 'Opponent turn';
         elements.status.className = 'status';
       }
     }
   });
 
-  Free4TalkClient.on('display-mode', (mode) => {
+  Free4TalkClient.on('display-mode', mode => {
     console.log('Display mode:', mode);
 
     if (mode === Free4TalkClient.DISPLAY_MODE.MINIMIZED) {
@@ -704,8 +828,8 @@ async function init() {
         elements.status.textContent = gameState.isSpectator
           ? 'Spectator'
           : turn === gameState.myColor
-            ? 'Your turn'
-            : 'Opponent turn';
+          ? 'Your turn'
+          : 'Opponent turn';
         elements.status.className = 'status';
       }
       updateStatus();
@@ -724,7 +848,7 @@ async function init() {
     }
   });
 
-  Free4TalkClient.on('message', (msg) => networkManager.handleMessage(msg));
+  Free4TalkClient.on('message', msg => networkManager.handleMessage(msg));
 
   // Set up button handlers
   elements.drawBtn.onclick = offerDraw;
@@ -748,5 +872,10 @@ init();
 // Export for testing
 export {
   boardUI,
-  clock, gameState, init, networkManager, newGame, soundManager
+  clock,
+  gameState,
+  init,
+  networkManager,
+  newGame,
+  soundManager,
 };

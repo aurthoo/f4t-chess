@@ -86,6 +86,241 @@
       color: #666;
     }
 
+    .player-colors {
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-left: 16px;
+      padding: 4px 10px;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      white-space: nowrap;
+    }
+
+    .player-color {
+      display: inline-block;
+      margin: 0 6px;
+    }
+
+    .player-color.me {
+      color: #4caf50;
+    }
+
+    .player-color.opponent {
+      color: #ff9800;
+    }
+
+    .player-color-value {
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Turn indicator with colored dot */
+    .turn-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+
+    .turn-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #999;
+    }
+
+    .turn-dot.white-turn { background: #4caf50; box-shadow: 0 0 8px rgba(76, 175, 80, 0.6); }
+    .turn-dot.black-turn { background: #f44336; box-shadow: 0 0 8px rgba(244, 67, 54, 0.6); }
+
+    /* Enhanced buttons */
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      min-width: 100px;
+      font-family: inherit;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn:not(:disabled):active {
+      transform: translateY(0);
+    }
+
+    .btn-primary {
+      background: #667eea;
+      color: white;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #5a6fd6;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: #e0e0e0;
+      color: #333;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #d0d0d0;
+    }
+
+    .btn-danger {
+      background: #ef5350;
+      color: white;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: #e53935;
+    }
+
+    .btn-success {
+      background: #4caf50;
+      color: white;
+    }
+
+    .btn-success:hover:not(:disabled) {
+      background: #43a047;
+    }
+
+    /* Enhanced clock display */
+    .clock-value {
+      font-family: 'SF Mono', 'Menlo', monospace;
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+
+    /* Move list enhancements */
+    #move-list-panel {
+      margin-top: 12px;
+      max-height: 200px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 0.75rem;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      background: #fafafa;
+    }
+
+    #move-list {
+      height: 100px;
+    }
+
+    .move-row {
+      padding: 2px 8px;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .move-row:last-child {
+      border-bottom: none;
+    }
+
+    .move-row.move-current {
+      background: #e3f2fd;
+      color: #1565c0;
+      font-weight: 700;
+    }
+
+    .move-number {
+      width: 30px;
+      font-weight: 700;
+      color: #666;
+    }
+
+    .move-san {
+      flex: 1;
+    }
+
+    .move-annotation {
+      margin-left: 6px;
+    }
+
+    .annotation-badge {
+      font-size: 0.65rem;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: #e0e0e0;
+      color: #333;
+      margin-left: 2px;
+    }
+
+    /* Clock values */
+    .clock-value {
+      font-family: 'SF Mono', 'Menlo', monospace;
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+
+    /* Game info panel */
+    .game-info {
+      padding: 0 20px 20px;
+      font-size: 0.75rem;
+      color: #888;
+      font-family: monospace;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+
+    .game-info summary {
+      cursor: pointer;
+      padding: 8px 0;
+      color: #666;
+      font-weight: 500;
+      font-family: inherit;
+      font-size: 0.8rem;
+    }
+
+    .info-row {
+      display: flex;
+      gap: 8px;
+      margin: 4px 0;
+    }
+
+    .info-label {
+      color: #aaa;
+      min-width: 50px;
+    }
+
+    .info-value {
+      flex: 1;
+      word-break: break-all;
+      font-family: monospace;
+    }
+
+    /* Status message enhancements */
+    .status {
+      font-weight: 600;
+      font-size: 0.95rem;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .status.game-over {
+      color: #d32f2f;
+      font-weight: 700;
+      background: #ffebee;
+      border: 1px solid #ffcdd2;
+    }
+
+    .status.draw-offer {
+      color: #f57c00;
+      font-weight: 700;
+      background: #fff3e0;
+      border: 1px solid #ffe0b2;
+    }
+
     .board-wrapper {
       padding: 20px;
       display: flex;
@@ -373,6 +608,10 @@
     <div class="status-bar">
       <div id="status" class="status">Connecting to Free4Talk...</div>
       <div id="turn" class="turn-info">Waiting for opponent...</div>
+      <div class="player-colors">
+        <div id="player-color" class="player-color me">You: <span id="player-color-value">?</span></div>
+        <div id="opponent-color" class="player-color opponent">Opponent: <span id="opponent-color-value">?</span></div>
+      </div>
       <div id="player-profile" style="margin-left: 12px; font-size: 0.8rem; color: #666; white-space: nowrap;">
         <span id="player-id" style="color: #fff;">????</span>
       </div>
@@ -389,6 +628,7 @@
       <button id="rematchBtn" class="btn btn-primary" style="display: none;">Rematch</button>
       <button id="pgnExportBtn" class="btn btn-secondary" style="display: none;">Export PGN</button>
       <select id="timeControl" class="btn btn-secondary" disabled>
+        <option value="unlimited" selected>Unlimited</option>
         <option value="1+0">1+0</option>
         <option value="3+0">3+0</option>
         <option value="5+3">5+3</option>
@@ -415,8 +655,8 @@
       </div>
       <div class="info-row">
         <span class="info-label">Clock:</span>
-        <span id="clockWhite" class="info-value">5:00</span>
-        <span id="clockBlack" class="info-value">5:00</span>
+        <span id="clockWhite" class="info-value clock-value">5:00</span>
+        <span id="clockBlack" class="info-value clock-value">5:00</span>
       </div>
     </details>
   </div>
