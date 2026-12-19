@@ -39,12 +39,11 @@ test('persistence E2E: spectator', async ({ page }) => {
   }, null, { timeout: 30000 });
   const data = await report.jsonValue();
   expect(data.pass).toBe(true);
-  expect(data.restored).toBe(true);
-  expect(data.fensMatch).toBe(true);
-  expect(data.rowsMatch).toBe(true);
-  expect(data.clockOk).toBe(true);
-  expect(data.noNewGameStatus).toBe(true);
-  expect(data.snapshotMovesMatch).toBe(true);
+  expect(data.moveBlocked).toBe(true);
+  expect(data.clockStable).toBe(true);
+  expect(data.controlsHidden).toBe(true);
+  expect(data.setupDisabled).toBe(true);
+  expect(data.drawResignDisabled).toBe(true);
 });
 
 test('persistence E2E: rematch', async ({ page }) => {
@@ -108,6 +107,20 @@ test('draw E2E', async ({ page }) => {
   expect(data.rematchVisible).toBe(true);
   expect(data.resetToInitial).toBe(true);
   expect(data.afterRows).toHaveLength(0);
+});
+
+test('undo/redo E2E', async ({ page }) => {
+  await page.goto('/e2e/harness.html?scenario=undo');
+  const report = await page.waitForFunction(() => {
+    const text = document.getElementById('report')?.textContent || '';
+    try { const r = JSON.parse(text); return r && typeof r.pass === 'boolean' ? r : null; } catch { return null; }
+  }, null, { timeout: 30000 });
+  const data = await report.jsonValue();
+  expect(data.undoneToStart).toBe(true);
+  expect(data.rowsCleared).toBe(true);
+  expect(data.redone).toBe(true);
+  expect(data.rowsRestored).toBe(true);
+  expect(data.pass).toBe(true);
 });
 
 test('resign E2E', async ({ page }) => {

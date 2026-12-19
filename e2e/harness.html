@@ -470,6 +470,69 @@ async function resignScenario() {
   };
 }
 
+async function undoRedoScenario() {
+  await sleep(1200);
+  win.sessionStorage.removeItem(STORAGE_KEY);
+  await reloadApp();
+  setupOwner(true);
+  await waitFor(() => statusText().includes('Your turn'), 5000);
+
+  // Play e2-e4 (White).
+  clickSquare('e2');
+  clickSquare('e4');
+  await sleep(400);
+  await waitFor(() => rows().length === 1, 6000);
+
+  // Wait for undo button to be enabled.
+  await waitFor(() => {
+    const b = win.document.getElementById('undoBtn');
+    return b && !b.disabled;
+  }, 5000);
+
+  const fenBeforeUndo = fen();
+  const rowsBeforeUndo = rows();
+  const initialFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+  // Undo the move.
+  win.document.getElementById('undoBtn')?.click();
+  await sleep(500);
+
+  const fenAfterUndo = fen();
+  const rowsAfterUndo = rows();
+  const undoneToStart = fenAfterUndo === initialFen;
+  const rowsCleared = rowsAfterUndo.length === 0;
+
+  // Wait for redo button to be enabled.
+  await waitFor(() => {
+    const b = win.document.getElementById('redoBtn');
+    return b && !b.disabled;
+  }, 5000);
+
+  // Redo the move.
+  win.document.getElementById('redoBtn')?.click();
+  await sleep(500);
+
+  const fenAfterRedo = fen();
+  const rowsAfterRedo = rows();
+  const redone = fenAfterRedo === fenBeforeUndo;
+  const rowsRestored = rowsAfterRedo.length === rowsBeforeUndo.length;
+
+  return {
+    scenario: 'undo',
+    fenBeforeUndo,
+    fenAfterUndo,
+    fenAfterRedo,
+    rowsBeforeUndo,
+    rowsAfterUndo,
+    rowsAfterRedo,
+    undoneToStart,
+    rowsCleared,
+    redone,
+    rowsRestored,
+    pass: undoneToStart && rowsCleared && redone && rowsRestored,
+  };
+}
+
 async function run() {
   let result;
   try {
@@ -479,6 +542,7 @@ async function run() {
     else if (scenario === 'variant') result = await variantScenario();
     else if (scenario === 'draw') result = await drawScenario();
     else if (scenario === 'resign') result = await resignScenario();
+    else if (scenario === 'undo') result = await undoRedoScenario();
     else result = await ownerScenario();
   } catch (error) {
     result = { scenario, pass: false, error: String(error?.stack || error) };

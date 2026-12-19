@@ -9,6 +9,7 @@ import { Clock, formatTime, parseTimeControl } from './lib/clock.js';
 import { COLOR, resultForWinner } from './lib/constants.js';
 import { GameState } from './lib/game-state.js';
 import { MoveListManager } from './lib/move-list.js';
+import { UndoRedo } from './lib/undo-redo.js';
 import { NetworkManager } from './lib/network.js';
 import {
   loadSnapshot,
@@ -26,6 +27,8 @@ const elements = {
   fen: null,
   drawBtn: null,
   resignBtn: null,
+  undoBtn: null,
+  redoBtn: null,
   newGameBtn: null,
   rematchBtn: null,
   pgnExportBtn: null,
@@ -43,6 +46,12 @@ const elements = {
 
 // Core modules
 const gameState = new GameState();
+const undoRedo = new UndoRedo(gameState);
+// Refresh button enabled states whenever the undo/redo stacks change (every
+// move, undo, or redo).
+undoRedo.onChange = () => {
+  updateSetupControls();
+};
 const boardUI = new BoardUI();
 const clock = new Clock();
 const networkManager = new NetworkManager(
@@ -71,6 +80,8 @@ function cacheElements() {
   elements.fen = document.getElementById('fen');
   elements.drawBtn = document.getElementById('drawBtn');
   elements.resignBtn = document.getElementById('resignBtn');
+  elements.undoBtn = document.getElementById('undoBtn');
+  elements.redoBtn = document.getElementById('redoBtn');
   elements.newGameBtn = document.getElementById('newGameBtn');
   elements.rematchBtn = document.getElementById('rematchBtn');
   elements.pgnExportBtn = document.getElementById('pgnExportBtn');
@@ -358,6 +369,26 @@ function resign() {
   networkManager.resign();
 }
 
+/** Undo the last move on the local board view (local-only, not synced). */
+function undoMove() {
+  if (!undoRedo.undo()) return;
+  boardUI.setPosition(gameState.getFEN(), false);
+  boardUI.clearHighlights();
+  moveListManager.render();
+  updateStatus();
+  updateSetupControls();
+}
+
+/** Redo the last undone move on the local board view (local-only, not synced). */
+function redoMove() {
+  if (!undoRedo.redo()) return;
+  boardUI.setPosition(gameState.getFEN(), false);
+  boardUI.clearHighlights();
+  moveListManager.render();
+  updateStatus();
+  updateSetupControls();
+}
+
 /** Read the current time-control selection, including custom minutes. */
 function readTimeControlSettings() {
   const selected = elements.timeControl.value;
@@ -411,6 +442,7 @@ function gameOverMessage(result, reason) {
 /** Restore a snapshot into the live game, board, clock, and UI. */
 function restorePersistedGame(snapshot) {
   if (!restoreSnapshot(gameState, clock, snapshot)) return false;
+  undoRedo.reset();
 
   boardUI.setPosition(gameState.getFEN(), false);
   boardUI.clearHighlights();
@@ -493,12 +525,16 @@ function updateSetupControls() {
     elements.pgnExportBtn.style.display = 'none';
     elements.drawBtn.disabled = true;
     elements.resignBtn.disabled = true;
-    return;
+  } else {
+    const inProgress = clock.isArmed() && !gameState.gameOver;
+    elements.timeControl.disabled = inProgress;
+    elements.chessVariant.disabled = inProgress;
   }
 
-  const inProgress = clock.isArmed() && !gameState.gameOver;
-  elements.timeControl.disabled = inProgress;
-  elements.chessVariant.disabled = inProgress;
+  // Undo/Redo operate on the local board view only (never synced to opponent).
+  const canAct = !gameState.isSpectator && !gameState.gameOver;
+  elements.undoBtn.disabled = !canAct || !undoRedo.canUndo();
+  elements.redoBtn.disabled = !canAct || !undoRedo.canRedo();
 }
 
 /** Apply a new game locally and optionally broadcast the setup. */
@@ -513,6 +549,7 @@ function applyNewGameState({
   unlimited = false,
 }) {
   hasRestoredGame = false;
+  undoRedo.reset();
   const startFEN = gameState.initializeVariant(variant);
   boardUI.setPosition(startFEN, false);
   boardUI.clearHighlights();
@@ -853,6 +890,8 @@ async function init() {
   // Set up button handlers
   elements.drawBtn.onclick = offerDraw;
   elements.resignBtn.onclick = resign;
+  elements.undoBtn.onclick = undoMove;
+  elements.redoBtn.onclick = redoMove;
   elements.newGameBtn.onclick = newGame;
   elements.rematchBtn.onclick = rematch;
   elements.pgnExportBtn.onclick = exportPGN;
