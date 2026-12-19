@@ -472,8 +472,9 @@ function handleGameOver(data) {
   // Disable move input
   board.disableMoveInput();
 
-  // Show new game button
+  // Show rematch and new game buttons
   elements.newGameBtn.style.display = 'inline-block';
+  elements.rematchBtn.style.display = 'inline-block';
 }
 
 /** Handle draw offer from opponent */
@@ -628,6 +629,7 @@ async function init() {
   elements.drawBtn = document.getElementById('drawBtn');
   elements.resignBtn = document.getElementById('resignBtn');
   elements.newGameBtn = document.getElementById('newGameBtn');
+  elements.rematchBtn = document.getElementById('rematchBtn');
   elements.boardContainer = document.getElementById('board');
 
   // Set up Free4Talk event handlers
@@ -676,6 +678,7 @@ async function init() {
   elements.drawBtn.onclick = offerDraw;
   elements.resignBtn.onclick = resign;
   elements.newGameBtn.onclick = newGame;
+  elements.rematchBtn.onclick = rematch;
   elements.timeControl.onchange = onTimeControlChange;
   elements.chessVariant.onchange = onVariantChange;
   elements.newGameBtn.style.display = 'none';
@@ -725,6 +728,8 @@ async function init() {
     updateStatus();
   }
 
+
+/** Rematch: start a new game with same opponent, colors swapped */function rematch() {  elements.rematchBtn.style.display = 'none';  elements.newGameBtn.style.display = 'inline-block';  newGame();}
   /** Start the app */
 init();
 export { init, newGame };
