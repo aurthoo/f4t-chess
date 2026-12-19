@@ -58,7 +58,8 @@ const elements = {
   drawBtn: null,
   resignBtn: null,
   newGameBtn: null,
-  boardContainer: null,
+  rematchBtn: null,
+  pgnExportBtn: null,
   timeControl: null,
 };
 
@@ -475,6 +476,9 @@ function handleGameOver(data) {
   // Show rematch and new game buttons
   elements.newGameBtn.style.display = 'inline-block';
   elements.rematchBtn.style.display = 'inline-block';
+  
+  // Show PGN export button
+  elements.pgnExportBtn.style.display = 'inline-block';
 }
 
 /** Handle draw offer from opponent */
@@ -630,6 +634,7 @@ async function init() {
   elements.resignBtn = document.getElementById('resignBtn');
   elements.newGameBtn = document.getElementById('newGameBtn');
   elements.rematchBtn = document.getElementById('rematchBtn');
+  elements.pgnExportBtn = document.getElementById('pgnExportBtn');
   elements.boardContainer = document.getElementById('board');
 
   // Set up Free4Talk event handlers
@@ -730,6 +735,32 @@ async function init() {
 
 
 /** Rematch: start a new game with same opponent, colors swapped */function rematch() {  elements.rematchBtn.style.display = 'none';  elements.newGameBtn.style.display = 'inline-block';  newGame();}
-  /** Start the app */
+  
+/** Export game as PGN */
+function exportPGN() {
+  // Generate PGN from game history
+  const moves = game.history({ verbose: true });
+  let pgn = "1. ";
+  for (let i = 0; i < moves.length; i++) {
+    const move = moves[i];
+    pgn += move.san;
+    if (i < moves.length - 1) {
+      pgn += " - ";
+    }
+    if (move.captured) {
+      pgn += "x";
+    }
+  }
+  pgn += " *.";
+  // Create download link
+  const link = document.createElement("a");
+  link.href = "data:text/plain;charset=utf-8," + encodeURIComponent(pgn);
+  link.download = "chess-game.pgn";
+  link.textContent = "Download PGN";
+  // Trigger click
+  link.click();
+}
+
+/** Start the app */
 init();
 export { init, newGame };
